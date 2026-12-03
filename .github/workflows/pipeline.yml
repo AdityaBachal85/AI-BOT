@@ -1,7 +1,7 @@
 # Runs on every push and pull request that touches the pipeline:
 #   test    lint + unit tests (no models, no Ollama)
-#   search  real Docling models + Ollama with bge-m3: integration tests, then reads the
-#           practice set and measures search on its questions
+#   search  real Docling models + Ollama (bge-m3, gemma4:e2b): integration tests, then reads
+#           the practice set, measures search, and answers every practice question
 name: pipeline
 
 on:
@@ -44,7 +44,7 @@ jobs:
     # Reads the practice set with the real Docling models, embeds it with the real
     # bge-m3 in Ollama, and measures search on the practice questions.
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v6
@@ -58,14 +58,15 @@ jobs:
             ~/.cache/huggingface
             ~/.cache/rapidocr
             ~/ollama-models
-          key: models-${{ hashFiles('pipeline/uv.lock') }}-bge-m3
+          key: models-${{ hashFiles('pipeline/uv.lock') }}-bge-m3-gemma4-e2b
 
-      - name: Start Ollama and pull bge-m3
+      - name: Start Ollama and pull bge-m3 and gemma4:e2b
         run: |
           mkdir -p ~/ollama-models
           docker run -d --name ollama -p 127.0.0.1:11434:11434 -v ~/ollama-models:/root/.ollama ollama/ollama:0.40.8
           until curl -fs http://127.0.0.1:11434/api/version; do sleep 2; done
           docker exec ollama ollama pull bge-m3
+          docker exec ollama ollama pull gemma4:e2b
           sudo chmod -R a+rX ~/ollama-models
 
       - name: Install
@@ -85,6 +86,19 @@ jobs:
         if: success() || failure()  # also when an integration test failed
         working-directory: pipeline
         run: uv run companyai eval --sample --min-hit-rate 0.95
+
+      - name: Answer the practice questions with gemma4:e2b
+        if: success() || failure()
+        working-directory: pipeline
+        run: uv run companyai eval --sample --answers
+
+      - name: Keep the answers for review
+        if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sample-answers
+          path: data/companyai/sample-answers.csv
+          if-no-files-found: ignore
 
       - name: Ollama logs
         if: failure()

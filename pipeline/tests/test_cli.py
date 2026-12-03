@@ -116,3 +116,54 @@ def test_status(workspace):
     assert result.exit_code == 0, result.output
     assert "[ OK ] Ollama" in result.output
     assert "2 documents, 2 passages, 0 failed" in result.output
+
+
+class FakeChat:
+    name = "fake-chat"
+
+    def complete(self, system: str, user: str) -> str:
+        if "licence fee" in user.split("Question:")[-1]:
+            return "The licence fee is ₹1,85,000 per month [1]."
+        if "paid leaves" in user.split("Question:")[-1]:
+            return "Employees get 24 paid leaves a year [1]."
+        return "NOT_FOUND"
+
+
+@pytest.fixture
+def with_chat(workspace, monkeypatch):
+    monkeypatch.setattr(cli, "chat_for", lambda s: FakeChat())
+    runner.invoke(cli.app, ["ingest"])
+    return workspace
+
+
+def test_ask_answers_with_sources(with_chat):
+    result = runner.invoke(cli.app, ["ask", "What is the licence fee?", "--passages"])
+    assert result.exit_code == 0, result.output
+    assert "The licence fee is ₹1,85,000 per month [1]." in result.output
+    assert "Sources:\n  [1] Tower A lease.pdf, page 1" in result.output
+    assert "Passages given to the model:" in result.output
+
+
+def test_ask_refusal_explains_why(with_chat):
+    result = runner.invoke(cli.app, ["ask", "What is the repo rate?"])
+    assert result.exit_code == 0, result.output
+    assert "I couldn't find this in the documents." in result.output
+    assert "(Why: the model found no answer in the passages.)" in result.output
+
+
+def test_eval_answers(with_chat):
+    result = runner.invoke(cli.app, ["eval", "--answers", "--min-correct", "0.6", "--min-refused", "1"])
+    assert result.exit_code == 0, result.output
+    assert "Answering 4 questions with gemma4:e2b" in result.output
+    assert "correct (automatic check):        2/3 = 67%" in result.output
+    assert "not-in-docs questions refused:    1/1 = 100%" in result.output
+    assert "Refused although the answer IS in the documents:\n  Q3  Who is the licensee?" in result.output
+    answers_file = with_chat.index_file.with_name("answers.csv")
+    assert f"every answer is in {answers_file}" in result.output
+    text = answers_file.read_text(encoding="utf-8-sig")
+    assert text.startswith("id,type,question,expected_answer,answer,verdict")
+    assert "Q1,answer,What is the licence fee?" in text
+
+    result = runner.invoke(cli.app, ["eval", "--answers", "--min-correct", "0.9"])
+    assert result.exit_code == 1
+    assert "[FAIL] correct answers below the required 90%" in result.output

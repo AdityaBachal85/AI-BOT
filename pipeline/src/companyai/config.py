@@ -44,6 +44,15 @@ class Settings(BaseSettings):
     # The local Ollama app, and the embedding model it serves.
     ollama_url: str = "http://127.0.0.1:11434"
     embed_model: str = "bge-m3"
+    # The model that writes answers, and how much text it can read at once (tokens).
+    chat_model: str = "gemma4:e2b"
+    context_length: int = 8192
+    # Answers: passages per question, and the gate: if the best passage's similarity to the
+    # question is below this, the reply is "not in the documents" without asking the model.
+    # Tune it with:  companyai eval --answers   (0 turns the gate off).
+    passages: int = 5
+    min_relevance: float = 0.0
+    company_name: str = "our company"
 
     @field_validator("ollama_url")
     @classmethod

@@ -1,4 +1,4 @@
-"""Command line: companyai status | ingest | search | eval | questions | version
+"""Command line: companyai status | ingest | search | ask | eval | questions | version
 
 Every command takes --sample to work on the practice set in eval/sample/ instead of the
 real documents; it has its own index, so the two never mix.
@@ -6,12 +6,15 @@ real documents; it has its own index, so the two never mix.
 
 from __future__ import annotations
 
+import csv
 import textwrap
 import time
 
 import typer
 
 from companyai import __version__, evalset
+from companyai.answer import Answer, OllamaChat, check_facts, location
+from companyai.answer import answer as make_answer
 from companyai.config import Settings, get_settings
 from companyai.embedding import OllamaEmbedder, OllamaError
 from companyai.evalset import Passage
@@ -35,6 +38,28 @@ def embedder_for(settings: Settings) -> OllamaEmbedder:
         typer.echo(f"[FAIL] {error}")
         raise typer.Exit(1) from error
     return embedder
+
+
+def chat_for(settings: Settings) -> OllamaChat:
+    chat = OllamaChat(settings.ollama_url, settings.chat_model, settings.context_length)
+    try:
+        chat.check()
+    except OllamaError as error:
+        typer.echo(f"[FAIL] {error}")
+        raise typer.Exit(1) from error
+    return chat
+
+
+def answer_question(question: str, settings: Settings, index: Index, embedder, chat) -> Answer:
+    return make_answer(
+        question,
+        index,
+        embedder,
+        chat,
+        company=settings.company_name,
+        k=settings.passages,
+        min_relevance=settings.min_relevance,
+    )
 
 
 def open_index(settings: Settings, must_exist: bool = True) -> Index:
@@ -128,13 +153,59 @@ def search(
         typer.echo(textwrap.indent(textwrap.fill(snippet, 100), "   "))
 
 
+@app.command()
+def ask(
+    question: str = typer.Argument(..., help="The question, in quotes."),
+    show_passages: bool = typer.Option(False, "--passages", help="Also show the passages the model read."),
+    sample: bool = SAMPLE,
+) -> None:
+    """Answer a question from the documents, with sources."""
+    settings = settings_for(sample)
+    index = open_index(settings)
+    embedder, chat = embedder_for(settings), chat_for(settings)
+    typer.echo(f"Thinking ({settings.chat_model}) ...\n")
+    try:
+        result = answer_question(question, settings, index, embedder, chat)
+    except OllamaError as error:
+        typer.echo(f"[FAIL] {error}")
+        raise typer.Exit(1) from error
+    finally:
+        index.close()
+    print_answer(result, show_passages)
+
+
+def print_answer(result: Answer, show_passages: bool = False) -> None:
+    typer.echo(result.text)
+    if result.refused:
+        typer.echo(f"\n(Why: {result.reason}.)")
+    else:
+        typer.echo("\nSources:")
+        for n, passage in result.sources:
+            typer.echo(f"  [{n}] {location(passage)}")
+    if show_passages:
+        typer.echo("\nPassages given to the model:")
+        for n, passage in enumerate(result.passages, start=1):
+            snippet = textwrap.shorten(" ".join(passage.text.split()), 300, placeholder=" ...")
+            typer.echo(f"  [{n}] {location(passage)}  (similarity {passage.similarity:.2f})")
+            typer.echo(textwrap.indent(textwrap.fill(snippet, 96), "      "))
+    typer.echo(f"\n({result.seconds:.0f} s)")
+
+
 @app.command("eval")
 def evaluate(
     k: int = typer.Option(5, "-k", help="Count a question as found if a correct passage is in the top k."),
     min_hit_rate: float = typer.Option(0.0, help="Fail (exit code 1) below this hit rate, e.g. 0.9."),
+    answers: bool = typer.Option(
+        False, "--answers", help="Also let the model answer every question (slow) and check the answers."
+    ),
+    min_correct: float = typer.Option(0.0, help="With --answers: fail below this share of correct answers."),
+    min_refused: float = typer.Option(
+        0.0, help="With --answers: fail below this share of not-in-docs questions refused."
+    ),
     sample: bool = SAMPLE,
 ) -> None:
-    """Measure search on the test set: is a correct passage in the top k?"""
+    """Measure search on the test set (is a correct passage in the top k?) and, with
+    --answers, the answers too."""
     settings = settings_for(sample)
     if not settings.questions_file.is_file():
         typer.echo(f"[FAIL] {settings.questions_file} not found. See eval/README.md.")
@@ -177,9 +248,117 @@ def evaluate(
         f"first result right: {score.first_rate:.0%}    MRR: {score.mrr:.2f}    "
         f"({time.monotonic() - started:.0f} s)"
     )
+    failed = False
     if score.hit_rate < min_hit_rate:
         typer.echo(f"[FAIL] below the required {min_hit_rate:.0%}")
+        failed = True
+    if answers:
+        failed |= evaluate_answers(settings, report, min_correct, min_refused)
+    if failed:
         raise typer.Exit(1)
+
+
+def evaluate_answers(
+    settings: Settings, report: evalset.Report, min_correct: float, min_refused: float
+) -> bool:
+    """Answer every test question; print the results; write them all to a CSV for review.
+    Returns True when a required minimum was not met."""
+    index = open_index(settings)
+    embedder, chat = embedder_for(settings), chat_for(settings)
+    out_file = settings.index_file.with_name(settings.index_file.stem.replace("index", "answers") + ".csv")
+    total = len(report.questions)
+    typer.echo(f"\nAnswering {total} questions with {settings.chat_model} ...")
+    rows, started = [], time.monotonic()
+    correct, wrongly_refused, missing_facts, refused_ok, answered_bad = [], [], [], [], []
+    best: dict[str, list[float]] = {evalset.ANSWER: [], evalset.NOT_IN_DOCS: []}
+    try:
+        for number, q in enumerate(report.questions, start=1):
+            result = answer_question(q.question, settings, index, embedder, chat)
+            similarity = max((p.similarity for p in result.passages), default=0.0)
+            best[q.type].append(similarity)
+            check = check_facts(q.expected_answer, result.text) if q.type == evalset.ANSWER else None
+            if q.type == evalset.NOT_IN_DOCS:
+                (refused_ok if result.refused else answered_bad).append((q, result, None))
+                verdict = "ok: refused" if result.refused else "WRONG: answered"
+            elif result.refused:
+                wrongly_refused.append((q, result, None))
+                verdict = "WRONG: refused"
+            elif check.ok:
+                correct.append((q, result, check))
+                verdict = "ok"
+            else:
+                missing_facts.append((q, result, check))
+                verdict = "CHECK: facts missing"
+            typer.echo(f"  [{number}/{total}] {q.id} {verdict}  ({result.seconds:.0f} s)")
+            rows.append(
+                {
+                    "id": q.id,
+                    "type": q.type,
+                    "question": q.question,
+                    "expected_answer": q.expected_answer,
+                    "answer": result.text,
+                    "verdict": verdict,
+                    "missing": "; ".join(check.missing) if check else "",
+                    "refused_because": result.reason,
+                    "sources": "; ".join(f"[{n}] {location(p)}" for n, p in result.sources),
+                    "best_similarity": f"{similarity:.3f}",
+                    "seconds": f"{result.seconds:.1f}",
+                    "model_reply": result.raw,
+                }
+            )
+    except OllamaError as error:
+        typer.echo(f"[FAIL] {error}")
+        raise typer.Exit(1) from error
+    finally:
+        index.close()
+
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    with out_file.open("w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["id"])
+        writer.writeheader()
+        writer.writerows(rows)
+
+    def show(title: str, items) -> None:
+        if not items:
+            return
+        typer.echo(f"\n{title}:")
+        for q, result, check in items:
+            typer.echo(f"  {q.id}  {q.question}")
+            typer.echo(f"        expected: {q.expected_answer or '(refusal)'}")
+            typer.echo("        got:      " + textwrap.shorten(" ".join(result.text.split()), 200))
+            if check and check.missing:
+                typer.echo(f"        missing:  {'; '.join(check.missing)}")
+            elif result.reason:
+                typer.echo(f"        why:      {result.reason}")
+
+    show("Answered although NOT in the documents (most serious)", answered_bad)
+    show("Refused although the answer IS in the documents", wrongly_refused)
+    show("Answered, but expected facts not found (check by hand: may be worded differently)", missing_facts)
+
+    n_answer, n_not = len(report.answerable), len(report.not_in_docs)
+    share_correct = len(correct) / n_answer if n_answer else 1.0
+    share_refused = len(refused_ok) / n_not if n_not else 1.0
+    seconds = time.monotonic() - started
+    typer.echo(f"\nAnswers by {settings.chat_model}, gate {settings.min_relevance:.2f}:")
+    typer.echo(f"  correct (automatic check):        {len(correct)}/{n_answer} = {share_correct:.0%}")
+    typer.echo(f"  refused, but answer in documents: {len(wrongly_refused)}")
+    typer.echo(f"  not-in-docs questions refused:    {len(refused_ok)}/{n_not} = {share_refused:.0%}")
+    if best[evalset.ANSWER] and best[evalset.NOT_IN_DOCS]:
+        typer.echo(
+            f"  best-passage similarity:          answer questions lowest {min(best[evalset.ANSWER]):.2f}, "
+            f"not-in-docs highest {max(best[evalset.NOT_IN_DOCS]):.2f}"
+        )
+    typer.echo(f"  time: {seconds:.0f} s, {seconds / max(1, total):.0f} s per question")
+    typer.echo(f"  every answer is in {out_file}  (open it in Excel)")
+
+    failed = False
+    if share_correct < min_correct:
+        typer.echo(f"[FAIL] correct answers below the required {min_correct:.0%}")
+        failed = True
+    if share_refused < min_refused:
+        typer.echo(f"[FAIL] not-in-docs refusals below the required {min_refused:.0%}")
+        failed = True
+    return failed
 
 
 @app.command()

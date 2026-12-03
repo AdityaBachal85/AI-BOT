@@ -123,6 +123,9 @@ class Result:
     pages: frozenset[int]
     text: str
     score: float
+    # Cosine similarity between the question and this passage (meaning search), -1..1.
+    # Unlike the fused score it is comparable across questions, so it can gate answers.
+    similarity: float = 0.0
 
 
 def keyword_query(question: str) -> str | None:
@@ -244,13 +247,17 @@ class Index:
             )
         return self._ids, self._matrix
 
-    def vector_search(self, query_vector: np.ndarray, limit: int = CANDIDATES) -> list[int]:
+    def similarities(self, query_vector: np.ndarray) -> dict[int, float]:
+        """Cosine similarity of the question to every passage (vectors are unit length)."""
         ids, matrix = self._vectors()
         if not len(ids):
-            return []
+            return {}
         scores = matrix @ np.asarray(query_vector, dtype=np.float32)
-        top = np.argsort(-scores, kind="stable")[:limit]
-        return [int(ids[i]) for i in top]
+        return dict(zip(ids.tolist(), scores.tolist(), strict=True))
+
+    def vector_search(self, query_vector: np.ndarray, limit: int = CANDIDATES) -> list[int]:
+        scores = self.similarities(query_vector)
+        return sorted(scores, key=lambda i: (-scores[i], i))[:limit]
 
     def keyword_search(self, question: str, limit: int = CANDIDATES) -> list[int]:
         query = keyword_query(question)
@@ -264,10 +271,14 @@ class Index:
 
     def search(self, question: str, embedder: Embedder, k: int = 5) -> list[Result]:
         query_vector = embedder.embed([question])[0]
-        fused = fuse(self.vector_search(query_vector), self.keyword_search(question))[:k]
-        return self.results(fused)
+        similarity = self.similarities(query_vector)
+        by_meaning = sorted(similarity, key=lambda i: (-similarity[i], i))[:CANDIDATES]
+        fused = fuse(by_meaning, self.keyword_search(question))[:k]
+        return self.results(fused, similarity)
 
-    def results(self, scored: list[tuple[int, float]]) -> list[Result]:
+    def results(
+        self, scored: list[tuple[int, float]], similarity: dict[int, float] | None = None
+    ) -> list[Result]:
         out = []
         for chunk_id, score in scored:
             row = self.db.execute(
@@ -286,6 +297,7 @@ class Index:
                         frozenset(json.loads(pages)),
                         text,
                         score,
+                        (similarity or {}).get(chunk_id, 0.0),
                     )
                 )
         return out
