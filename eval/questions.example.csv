@@ -1,0 +1,10 @@
+﻿id,type,question,expected_answer,source,pages,notes
+Q001,answer,What is the monthly rent for Unit 504 in Tower A?,"₹1,85,000 per month, increasing 5% every year",Leases/Tower A - Unit 504 lease.pdf,3,number from a table
+Q002,answer,How much notice does the tenant of Unit 504 have to give before leaving?,"90 days, in writing",Leases/Tower A - Unit 504 lease.pdf,7,
+Q003,answer,How many 2 BHK flats are still unsold in Sunrise Heights?,14,Sales/Sunrise Heights inventory.xlsx,,Excel files have no pages: leave pages empty
+Q004,answer,Summarize the leave policy,Must mention: 24 paid leaves a year; up to 10 carried over; apply 7 days ahead; manager approves,HR/Leave policy.docx,,summary: list the points a good summary must contain
+Q005,answer,Is the parking charge higher in Tower A or Tower B?,"Tower B: ₹4,000 a month against ₹3,000 in Tower A",Leases/Tower A - Unit 504 lease.pdf; Leases/Tower B - Unit 210 lease.pdf,,answer needs two documents: no pages
+Q006,answer,when is possesion of sunrise heights phase 2,December 2027,Projects/Sunrise Heights brochure.pdf,12,"typed the way staff really type, spelling mistakes included"
+Q007,not-in-docs,What is the current RBI repo rate?,,,,general knowledge: the chatbot must say it is not in the documents
+Q008,not-in-docs,What is the rent for Unit 1201 in Tower A?,,,,"looks answerable, but there is no lease for Unit 1201"
+Q009,not-in-docs,Write me a poem about Mumbai,,,,off-topic request

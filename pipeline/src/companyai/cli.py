@@ -1,10 +1,10 @@
-"""Command line: companyai check | init | version"""
+"""Command line: companyai check | init | questions | version"""
 
 from __future__ import annotations
 
 import typer
 
-from companyai import __version__
+from companyai import __version__, evalset
 from companyai.checks import init_storage, run_checks
 from companyai.config import get_settings
 
@@ -34,6 +34,49 @@ def init() -> None:
         raise typer.Exit(1)
     for line in init_storage(settings):
         typer.echo(f"[ OK ] {line}")
+
+
+@app.command()
+def questions() -> None:
+    """Check the test set (eval/questions.csv) against the documents in company-docs."""
+    settings = get_settings()
+    path, docs_dir = settings.questions_file, settings.docs_dir
+    if not path.is_file():
+        typer.echo(f"[FAIL] {path} not found.")
+        typer.echo("Create it from the example (in the repository folder):")
+        typer.echo("  Windows:      copy eval\\questions.example.csv eval\\questions.csv")
+        typer.echo("  Mac / Linux:  cp eval/questions.example.csv eval/questions.csv")
+        raise typer.Exit(1)
+
+    report = evalset.load_file(path, docs_dir)
+    typer.echo(f"Test set:  {path}")
+    typer.echo(f"Documents: {docs_dir}  ({len(report.documents)} files)\n")
+    for error in report.errors:
+        typer.echo(f"[FAIL] {error}")
+    for warning in report.warnings:
+        typer.echo(f"[WARN] {warning}")
+    if report.errors or report.warnings:
+        typer.echo("")
+
+    typer.echo(
+        f"Usable questions: {len(report.answerable)} {evalset.ANSWER}, "
+        f"{len(report.not_in_docs)} {evalset.NOT_IN_DOCS}"
+    )
+    per_document = report.per_document()
+    if per_document:
+        typer.echo("\nQuestions per document:")
+        for document, count in sorted(per_document.items(), key=lambda item: (-item[1], item[0].lower())):
+            typer.echo(f"  {count:3}  {document}")
+    unused = report.unused_documents()
+    if unused and report.documents:
+        typer.echo(f"\nDocuments with no questions yet ({len(unused)}):")
+        for document in unused:
+            typer.echo(f"       {document}")
+
+    if report.errors:
+        typer.echo(f"\n{len(report.errors)} problem(s) to fix. Fix them in Excel, then save as CSV UTF-8.")
+        raise typer.Exit(1)
+    typer.echo("\nNo errors." + (" See the warnings above." if report.warnings else ""))
 
 
 @app.command()

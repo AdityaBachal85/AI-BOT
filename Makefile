@@ -4,7 +4,7 @@
 COMPOSE := docker compose -f docker-compose.yml -f pipeline/compose.yaml
 UV := cd pipeline && uv run
 
-.PHONY: help up down ps logs build init check test test-integration lint format
+.PHONY: help up down ps logs build init check questions test test-integration lint format
 
 help:
 	@echo "make up                start the chat app and the pipeline services"
@@ -14,6 +14,7 @@ help:
 	@echo "make build             rebuild the pipeline image after code changes"
 	@echo "make init              create the storage bucket (safe to repeat)"
 	@echo "make check             check PostgreSQL, Qdrant and S3 storage"
+	@echo "make questions         check the test set (eval/questions.csv)"
 	@echo "make test              unit tests (no services needed)"
 	@echo "make test-integration  integration tests (services must be running)"
 	@echo "make lint              lint and format check"
@@ -39,6 +40,9 @@ init:
 
 check:
 	$(COMPOSE) run --rm pipeline check
+
+questions:
+	$(UV) companyai questions
 
 test:
 	$(UV) pytest

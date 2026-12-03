@@ -104,8 +104,10 @@ services:
       PIPELINE_DB_PORT: "5432"
       S3_URL: http://seaweedfs:8333
       DOCS_DIR: /data/company-docs
+      QUESTIONS_FILE: /data/eval/questions.csv
     volumes:
       - ./company-docs:/data/company-docs:ro
+      - ./eval:/data/eval:ro
 
 volumes:
   pipeline-postgres:

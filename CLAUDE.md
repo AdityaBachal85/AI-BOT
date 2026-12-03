@@ -19,12 +19,16 @@ the simplest approach that works**. They work on **Windows**. Give Windows comma
    (`uvx open-webui@0.12.3`) against the Ollama app, with the same settings from `.env`,
    data in `data/`, theme copied into `data/static` after each start (Open WebUI resets that
    folder on startup), then runs `setup/setup.py`. The owner's 16 GB laptop uses this route.
-2. **Custom pipeline (being built):** `pipeline/`, the `companyai` Python package.
-   It will replace Open WebUI's built-in document search with our own ingestion,
-   Qdrant, PostgreSQL and a RAG API. Plan: `ROADMAP.md`. Guide: `pipeline/README.md`.
+2. **Document chatbot (being built):** `pipeline/`, the `companyai` Python package.
+   Answers only from company documents with citations, plus summaries and extraction:
+   Docling, PostgreSQL + pgvector (hybrid search), a re-ranker, Ollama, later a Chainlit
+   chat screen. It replaces the Open WebUI app at step 5. Plan: `ROADMAP.md`.
+   Guide: `pipeline/README.md`. Test set: `eval/` (`companyai questions`).
 
-**Current focus: run the chat app locally (Phase 0). The pipeline (Phase 1 built and CI-tested) stays off until the chat app works and there is a reason to go further.** Update this line and the
-checkboxes in `ROADMAP.md` when a phase is finished.
+**Current focus: the document chatbot, ROADMAP.md step 1 (test set). The tooling is built;
+the owner is collecting documents and writing `eval/questions.csv`. Next: step 2 (read and
+search).** The Open WebUI chat app stays working as the fallback. Update this line and the
+checkboxes in `ROADMAP.md` when a step is finished.
 
 ## Pipeline conventions
 
@@ -60,7 +64,8 @@ docker compose run --rm pipeline check
 
 ## Rules
 
-- Never commit `.env` or anything in `company-docs/` (both are git-ignored).
+- Never commit `.env`, anything in `company-docs/` or `eval/questions.csv` (all git-ignored;
+  the repository is public).
 - Keep the chat-app track working: changes to `docker-compose.yml` must not require the
   pipeline secrets.
 - Ask before deleting Docker volumes; they hold the company's data.

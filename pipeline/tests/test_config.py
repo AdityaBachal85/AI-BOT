@@ -72,3 +72,15 @@ def test_environment_beats_env_file(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("QDRANT_API_KEY", "from-environment")
     assert get_settings().qdrant_api_key.get_secret_value() == "from-environment"
+
+
+def test_get_settings_resolves_paths_from_repo_root_without_env(tmp_path, monkeypatch):
+    (tmp_path / "docker-compose.yml").write_text("services: {}\n")
+    nested = tmp_path / "pipeline"
+    nested.mkdir()
+    monkeypatch.chdir(nested)
+    for name in ("DOCS_DIR", "QUESTIONS_FILE"):
+        monkeypatch.delenv(name, raising=False)
+    s = get_settings()
+    assert s.docs_dir == tmp_path / "company-docs"
+    assert s.questions_file == tmp_path / "eval" / "questions.csv"

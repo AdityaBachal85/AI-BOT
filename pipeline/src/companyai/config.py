@@ -17,13 +17,20 @@ DB_NAME = "companyai"
 DB_USER = "companyai"
 
 
-def find_env_file(start: Path | None = None) -> Path | None:
-    """The .env next to docker-compose.yml in this directory or a parent, if any."""
+def find_repo_root(start: Path | None = None) -> Path | None:
+    """The folder with docker-compose.yml: this directory or a parent, if any."""
     here = (start or Path.cwd()).resolve()
     for folder in (here, *here.parents):
         if (folder / "docker-compose.yml").is_file():
-            env = folder / ".env"
-            return env if env.is_file() else None
+            return folder
+    return None
+
+
+def find_env_file(start: Path | None = None) -> Path | None:
+    """The .env next to docker-compose.yml in this directory or a parent, if any."""
+    root = find_repo_root(start)
+    if root and (root / ".env").is_file():
+        return root / ".env"
     return None
 
 
@@ -52,6 +59,9 @@ class Settings(BaseSettings):
     # Folder with the company documents to ingest.
     docs_dir: Path = Path("company-docs")
 
+    # The test set: real questions with known answers (see eval/README.md).
+    questions_file: Path = Path("eval/questions.csv")
+
     @field_validator("qdrant_url", "s3_url")
     @classmethod
     def _strip_slash(cls, value: str | None) -> str | None:
@@ -78,9 +88,12 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    env_file = find_env_file()
-    settings = Settings(_env_file=env_file)
-    if env_file and not settings.docs_dir.is_absolute():
-        # A relative DOCS_DIR is relative to the repository root, wherever the command runs.
-        settings.docs_dir = env_file.parent / settings.docs_dir
+    root = find_repo_root()
+    settings = Settings(_env_file=find_env_file())
+    if root:
+        # Relative paths are relative to the repository root, wherever the command runs.
+        if not settings.docs_dir.is_absolute():
+            settings.docs_dir = root / settings.docs_dir
+        if not settings.questions_file.is_absolute():
+            settings.questions_file = root / settings.questions_file
     return settings

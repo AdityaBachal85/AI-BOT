@@ -16,3 +16,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 data/
+
+# The test set quotes company documents: keep it private like company-docs/.
+eval/*
+!eval/README.md
+!eval/questions.example.csv

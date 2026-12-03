@@ -8,6 +8,7 @@ on:
   push:
     paths:
       - "pipeline/**"
+      - "eval/**"
       - "docker-compose.yml"
       - ".env.example"
       - "Makefile"
@@ -15,6 +16,7 @@ on:
   pull_request:
     paths:
       - "pipeline/**"
+      - "eval/**"
       - "docker-compose.yml"
       - ".env.example"
       - "Makefile"

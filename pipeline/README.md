@@ -1,12 +1,14 @@
 # Document pipeline (developer track)
 
-This folder is the custom pipeline that will replace Open WebUI's built-in document
-search with our own: ingestion, a vector database, structured data and a RAG API.
-See [ROADMAP.md](../ROADMAP.md) for the phases. The chat app in the main
+This folder is the document chatbot that answers only from company documents.
+See [ROADMAP.md](../ROADMAP.md) for the design and the steps. The chat app in the main
 [README](../README.md) keeps working on its own while this is being built.
 
-**Phase 1 (this step)** adds the storage services and a small command line tool that
-checks them:
+**Step 1, the test set,** needs no services: see [eval/README.md](../eval/README.md) and
+run `uv run companyai questions` in this folder.
+
+**The project skeleton** added the storage services and a small command line tool that
+checks them (Qdrant and SeaweedFS are removed in step 2; PostgreSQL stays):
 
 | Service | What it stores | Image | Address on your PC |
 |---|---|---|---|
@@ -85,6 +87,7 @@ The first `run` builds the `pipeline` image (a few minutes). After you change co
 | Start everything | `docker compose up -d` | `make up` |
 | Check the services | `docker compose run --rm pipeline check` | `make check` |
 | Create bucket (safe to repeat) | `docker compose run --rm pipeline init` | `make init` |
+| Check the test set | `cd pipeline` then `uv run companyai questions` | `make questions` |
 | Rebuild after code changes | `docker compose build pipeline` | `make build` |
 | Service status | `docker compose ps` | `make ps` |
 | Logs of one service | `docker compose logs -f qdrant` | `make logs s=qdrant` |
@@ -124,6 +127,7 @@ pipeline/
     config.py           settings from environment variables and .env
     stores.py           clients for PostgreSQL, Qdrant and S3
     checks.py           health checks and init
+    evalset.py          the test set: reading, checking, scoring search results
     cli.py              the companyai command
   tests/                unit tests; integration tests are marked "integration"
 ```
