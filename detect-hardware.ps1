@@ -39,9 +39,21 @@ if ($gpuGb -ge 20) {
     $chat = "gemma4:e2b"; $extras = ""
 }
 
+# The Ollama app installed directly on Windows gets all of the PC's memory (Docker's Linux VM
+# gets only half by default) and uses the graphics card without extra setup. If it is
+# installed, Docker uses it instead of running its own copy.
+$ollamaUrl = "http://ollama:11434"
+$nativeOllama = (Get-Command ollama -ErrorAction SilentlyContinue) -or
+    (Test-Path "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe")
+if ($nativeOllama) {
+    $profile = ""
+    $ollamaUrl = "http://host.docker.internal:11434"
+    $why += "`nOllama app found on this PC: Docker will use it instead of its own copy."
+}
+
 $settings = [ordered]@{
     COMPOSE_PROFILES = $profile
-    OLLAMA_URL = "http://ollama:11434"
+    OLLAMA_URL = $ollamaUrl
     CHAT_MODEL = $chat
     EXTRA_MODELS = $extras
     OLLAMA_MAX_LOADED_MODELS = $loaded

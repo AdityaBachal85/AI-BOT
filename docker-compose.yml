@@ -139,6 +139,7 @@ services:
       CHAT_MODEL: ${CHAT_MODEL:-gemma4:e4b}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-embeddinggemma}
       EXTRA_MODELS: ${EXTRA_MODELS:-}
+      CONTEXT_LENGTH: ${CONTEXT_LENGTH:-8192}
       DEFAULT_ASSISTANT: ${DEFAULT_ASSISTANT:-company-knowledge}
       PUBLIC_URL: http://localhost:${PORT:-3000}
     restart: "no"

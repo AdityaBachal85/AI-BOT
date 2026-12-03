@@ -37,6 +37,9 @@ ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 CHAT_MODEL = os.environ.get("CHAT_MODEL", "gemma4:e4b")
 EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "embeddinggemma")
+# Sent with every request, so it also applies to an Ollama app installed outside Docker,
+# whose own default context is often too small for document excerpts.
+CONTEXT_LENGTH = int(os.environ.get("CONTEXT_LENGTH") or "8192")
 EXTRA_MODELS = [m.strip() for m in os.environ.get("EXTRA_MODELS", "").split(",") if m.strip()]
 DEFAULT_ASSISTANT = os.environ.get("DEFAULT_ASSISTANT", "company-knowledge")
 MODEL_WAIT_MINUTES = int(os.environ.get("MODEL_WAIT_MINUTES", "120"))
@@ -476,7 +479,7 @@ def register_models(token):
                 ),
                 "tags": [{"name": "model"}],
             },
-            "params": {},
+            "params": {"num_ctx": CONTEXT_LENGTH},
             "access_grants": EVERYONE_CAN_READ,
             "is_active": True,
         }
@@ -535,6 +538,7 @@ def upsert_assistant(token, spec, kb, known_skills):
         "params": {
             "system": spec["system"],
             "temperature": spec["temperature"],
+            "num_ctx": CONTEXT_LENGTH,
             # Search the documents on every message and give the results to the model.
             # More reliable with small local models than letting the model call search tools.
             "function_calling": "legacy",

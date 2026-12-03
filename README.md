@@ -107,12 +107,14 @@ To change models later: edit `.env`, then `docker compose up -d` (downloads anyt
 
 8. **Open** [http://localhost:3000](http://localhost:3000) and sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
 
-### Mac (Apple Silicon)
+### Mac (Apple Silicon), and Windows laptops
 
 Docker on a Mac cannot use the Mac's graphics chip, so the AI would be slow inside Docker.
-Install Ollama directly instead: download it from [ollama.com](https://ollama.com), start it,
-then in `.env` set `COMPOSE_PROFILES=` (empty) and `OLLAMA_URL=http://host.docker.internal:11434`.
-Everything else is the same.
+On Windows, Docker's Linux VM gets only half of the PC's memory, which is too little for
+the model on a 16 GB laptop. In both cases, install the Ollama app directly instead:
+download it from [ollama.com](https://ollama.com) and start it, then run the
+detect-hardware script. It finds the app and sets `COMPOSE_PROFILES=` (empty) and
+`OLLAMA_URL=http://host.docker.internal:11434` in `.env`. Everything else is the same.
 
 ---
 
