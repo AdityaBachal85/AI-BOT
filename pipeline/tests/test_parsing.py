@@ -69,3 +69,15 @@ def test_unreadable_file_raises_parse_error(tmp_path):
     broken.write_bytes(b"not really a word file")
     with pytest.raises(ParseError):
         parse_document(broken)
+
+
+def test_model_download_warnings_are_silenced(monkeypatch):
+    import logging
+    import os
+
+    from companyai.parsing import quiet_model_downloads
+
+    monkeypatch.delenv("HF_HUB_DISABLE_SYMLINKS_WARNING", raising=False)
+    quiet_model_downloads()
+    assert os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] == "1"
+    assert logging.getLogger("huggingface_hub").level == logging.ERROR

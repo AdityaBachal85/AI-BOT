@@ -10,6 +10,9 @@ one time) into the Hugging Face cache in your user folder.
 
 from __future__ import annotations
 
+import logging
+import os
+import warnings
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -37,8 +40,24 @@ class ParseError(RuntimeError):
     pass
 
 
+def quiet_model_downloads() -> None:
+    """The model download library warns about things that don't matter here: Windows
+    without Developer Mode can't make symlinks (files are copied instead), and the models
+    are public, so no Hugging Face token is needed."""
+    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+    warnings.filterwarnings("ignore", message=".*symlinks.*")
+    logging.getLogger("huggingface_hub").setLevel(logging.ERROR)
+    try:
+        from huggingface_hub.utils import logging as hf_logging
+
+        hf_logging.set_verbosity_error()
+    except ImportError:
+        pass
+
+
 @cache
 def converter() -> DocumentConverter:
+    quiet_model_downloads()
     from docling.datamodel.base_models import InputFormat
     from docling.datamodel.pipeline_options import PdfPipelineOptions, RapidOcrOptions
     from docling.document_converter import DocumentConverter, ImageFormatOption, PdfFormatOption
