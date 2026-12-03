@@ -302,11 +302,17 @@ class RetrievalScore:
     hits: int
     reciprocal_rank_sum: float
     misses: list[Question]
+    first: int = 0  # questions whose first result was correct
 
     @property
     def hit_rate(self) -> float:
         """Share of questions with a correct passage in the top k."""
         return self.hits / self.total if self.total else 0.0
+
+    @property
+    def first_rate(self) -> float:
+        """Share of questions whose very first result was correct."""
+        return self.first / self.total if self.total else 0.0
 
     @property
     def mrr(self) -> float:
@@ -320,7 +326,7 @@ def score_retrieval(
     """Ask every answerable question and check whether a correct passage comes back
     in the top k. not-in-docs questions are scored later, by the answer gate."""
     answerable = [q for q in questions if q.type == ANSWER]
-    hits = 0
+    hits = first = 0
     rr_sum = 0.0
     misses = []
     for question in answerable:
@@ -330,5 +336,8 @@ def score_retrieval(
             misses.append(question)
         else:
             hits += 1
+            first += rank == 1
             rr_sum += 1 / rank
-    return RetrievalScore(k=k, total=len(answerable), hits=hits, reciprocal_rank_sum=rr_sum, misses=misses)
+    return RetrievalScore(
+        k=k, total=len(answerable), hits=hits, reciprocal_rank_sum=rr_sum, misses=misses, first=first
+    )

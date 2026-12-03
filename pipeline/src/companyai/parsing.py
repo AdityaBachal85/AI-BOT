@@ -45,8 +45,7 @@ def converter() -> DocumentConverter:
 
     # OCR for scanned pages: RapidOCR with the English model. The default (Chinese) model
     # drops the spaces between English words ("nextinspection: 10december2026").
-    # The torch backend uses the PyTorch that Docling installs anyway.
-    options = PdfPipelineOptions(ocr_options=RapidOcrOptions(lang=["en"], backend="torch"))
+    options = PdfPipelineOptions(ocr_options=RapidOcrOptions(lang=["en"], backend="onnxruntime"))
     return DocumentConverter(
         format_options={
             InputFormat.PDF: PdfFormatOption(pipeline_options=options),

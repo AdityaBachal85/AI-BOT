@@ -7,6 +7,8 @@ requires-python = ">=3.12"
 dependencies = [
     # Reads PDF (with OCR for scans), Word, Excel and PowerPoint. Pinned: avoid brand-new releases.
     "docling==2.150.1",
+    # Runs the OCR model for scanned pages (RapidOCR, English).
+    "onnxruntime>=1.31,<1.32",
     "httpx>=0.28",
     "numpy>=2.0",
     "pydantic-settings>=2.16",

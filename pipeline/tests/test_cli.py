@@ -64,7 +64,7 @@ def test_ingest_search_eval(workspace):
     assert "(3 answer questions)" in result.output
     assert "Q3  Who is the licensee?" in result.output  # page 4 doesn't exist: a miss
     assert "expected: Tower A lease.pdf, pages 4" in result.output
-    assert "Found in top 1: 2/3 = 67%" in result.output
+    assert "Found in top 1: 2/3 = 67%    first result right: 67%" in result.output
 
     result = runner.invoke(cli.app, ["eval", "-k", "1", "--min-hit-rate", "0.9"])
     assert result.exit_code == 1

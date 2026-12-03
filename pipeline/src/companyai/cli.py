@@ -174,7 +174,8 @@ def evaluate(
                 typer.echo(f"        note: {q.notes}")
     typer.echo(
         f"\nFound in top {k}: {score.hits}/{score.total} = {score.hit_rate:.0%}    "
-        f"MRR: {score.mrr:.2f}    ({time.monotonic() - started:.0f} s)"
+        f"first result right: {score.first_rate:.0%}    MRR: {score.mrr:.2f}    "
+        f"({time.monotonic() - started:.0f} s)"
     )
     if score.hit_rate < min_hit_rate:
         typer.echo(f"[FAIL] below the required {min_hit_rate:.0%}")

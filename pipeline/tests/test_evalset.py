@@ -239,6 +239,8 @@ def test_score_retrieval_hit_rate_and_mrr():
     assert score.hits == 2
     assert score.hit_rate == pytest.approx(2 / 3)
     assert score.mrr == pytest.approx((1 / 2 + 1) / 3)
+    assert score.first == 1
+    assert score.first_rate == pytest.approx(1 / 3)
     assert [q.id for q in score.misses] == ["Q3"]
 
 
