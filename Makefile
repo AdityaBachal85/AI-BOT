@@ -1,48 +1,36 @@
 # Shortcuts for developers (Mac, Linux, WSL). On Windows without make, use the
 # plain commands in pipeline/README.md > Commands; they do the same thing.
 
-COMPOSE := docker compose -f docker-compose.yml -f pipeline/compose.yaml
 UV := cd pipeline && uv run
 
-.PHONY: help up down ps logs build init check questions test test-integration lint format
+.PHONY: help questions ingest search eval status test test-integration lint format
 
 help:
-	@echo "make up                start the chat app and the pipeline services"
-	@echo "make down              stop everything (data is kept)"
-	@echo "make ps                status of every service"
-	@echo "make logs s=qdrant     follow the logs of one service"
-	@echo "make build             rebuild the pipeline image after code changes"
-	@echo "make init              create the storage bucket (safe to repeat)"
-	@echo "make check             check PostgreSQL, Qdrant and S3 storage"
-	@echo "make questions         check the test set (eval/questions.csv)"
-	@echo "make test              unit tests (no services needed)"
-	@echo "make test-integration  integration tests (services must be running)"
-	@echo "make lint              lint and format check"
-	@echo "make format            format the code"
-
-up:
-	$(COMPOSE) up -d
-
-down:
-	$(COMPOSE) down
-
-ps:
-	$(COMPOSE) ps
-
-logs:
-	$(COMPOSE) logs -f $(s)
-
-build:
-	$(COMPOSE) build pipeline
-
-init:
-	$(COMPOSE) run --rm pipeline init
-
-check:
-	$(COMPOSE) run --rm pipeline check
+	@echo "make questions        check the test set (eval/questions.csv)"
+	@echo "make ingest           read new and changed documents into the index"
+	@echo "make search q=\"...\"   show the passages found for a question"
+	@echo "make eval             measure search on the test set"
+	@echo "make status           check Ollama and the index"
+	@echo "make test             unit tests"
+	@echo "make test-integration integration tests (Ollama with bge-m3)"
+	@echo "make lint             lint and format check"
+	@echo "make format           format the code"
+	@echo "Add s=--sample to use the practice set, e.g.  make eval s=--sample"
 
 questions:
-	$(UV) companyai questions
+	$(UV) companyai questions $(s)
+
+ingest:
+	$(UV) companyai ingest $(s)
+
+search:
+	$(UV) companyai search "$(q)" $(s)
+
+eval:
+	$(UV) companyai eval $(s)
+
+status:
+	$(UV) companyai status $(s)
 
 test:
 	$(UV) pytest

@@ -296,9 +296,8 @@ assistant's instructions, and streams back the answer with sources.
 
 ---
 
-## For developers: the custom pipeline
+## For developers: the document chatbot
 
-A second track is being built in [`pipeline/`](pipeline/README.md): our own document
-ingestion, vector search (Qdrant), structured data (PostgreSQL) and a RAG API that the
-chat app will use. It is optional and off by default; the steps above don't need it.
-The plan is in [ROADMAP.md](ROADMAP.md).
+A second track is being built in [`pipeline/`](pipeline/README.md): a document chatbot
+that answers only from company documents, with sources. It runs on Windows without
+Docker. It is optional; the steps above don't need it. The plan is in [ROADMAP.md](ROADMAP.md).

@@ -21,43 +21,42 @@ the simplest approach that works**. They work on **Windows**. Give Windows comma
    folder on startup), then runs `setup/setup.py`. The owner's 16 GB laptop uses this route.
 2. **Document chatbot (being built):** `pipeline/`, the `companyai` Python package.
    Answers only from company documents with citations, plus summaries and extraction:
-   Docling, PostgreSQL + pgvector (hybrid search), a re-ranker, Ollama, later a Chainlit
-   chat screen. It replaces the Open WebUI app at step 5. Plan: `ROADMAP.md`.
+   Docling, SQLite (hybrid keyword + embedding search), Ollama, later a re-ranker and a
+   Chainlit chat screen. It replaces the Open WebUI app at step 5. Plan: `ROADMAP.md`.
    Guide: `pipeline/README.md`. Test set: `eval/` (`companyai questions`).
 
-**Current focus: the document chatbot, ROADMAP.md step 1 (test set). The tooling is built;
-the owner is collecting documents and writing `eval/questions.csv`. Next: step 2 (read and
-search).** The Open WebUI chat app stays working as the fallback. Update this line and the
+**Current focus: the document chatbot, ROADMAP.md step 2 (read and search), built and
+measured on the practice set; the owner runs it on the laptop. The owner is still
+collecting real documents and writing `eval/questions.csv`.** The Open WebUI chat app stays working as the fallback. Update this line and the
 checkboxes in `ROADMAP.md` when a step is finished.
 
 ## Pipeline conventions
 
 - Python 3.12+, uv (lock file committed), ruff (line length 110), pytest.
-- Layout: `pipeline/src/companyai/` (`config.py` settings, `stores.py` clients,
-  `checks.py`, `cli.py` typer app). Tests in `pipeline/tests/`.
-- Settings come from environment variables; outside Docker, `config.find_env_file()`
-  also reads the repository-root `.env`. Secrets are `SecretStr` and must never be printed.
-- Services live in `pipeline/compose.yaml`, loaded with the main file through
-  `COMPOSE_FILE` in `.env` (separator `,`). Paths in it are relative to the repo root.
-  Required secrets use `${VAR:?message}`, which is why they live in a separate file:
-  the chat-app-only setup must keep working without them.
-- Publish service ports on `127.0.0.1` only.
-- Pin exact image versions; avoid releases younger than about two weeks.
-  MinIO is not used (no longer distributed as Docker images); S3 storage is SeaweedFS.
-- Every new command gets unit tests. Anything that talks to a real service gets an
-  integration test marked `@pytest.mark.integration`.
-- CI: `.github/workflows/pipeline.yml` lints, runs unit tests, then starts the real
-  containers and runs `init`, `check` and the integration tests.
+- Runs natively on Windows: no Docker, no database server. The index is one SQLite file
+  (`data/companyai/index.db`, FTS5 keyword index + embeddings compared with numpy).
+- Layout: `pipeline/src/companyai/`: `config.py` settings, `parsing.py` (Docling -> Blocks),
+  `chunking.py`, `embedding.py` (Ollama bge-m3), `index.py` (SQLite, hybrid search),
+  `ingest.py`, `evalset.py` (test set + scoring), `cli.py` typer app. Tests in `pipeline/tests/`.
+- Settings: environment variables prefixed `COMPANYAI_` (never clash with the chat app's
+  `.env` names), also read from the repository-root `.env`. Relative paths are relative
+  to the repository root.
+- Every command takes `--sample` for the practice set in `eval/sample/` (own index).
+- Pin Python packages that are brand new (Docling is pinned); avoid releases younger than
+  about two weeks.
+- Every new command gets unit tests (fake embedder in `conftest.py`, fake parser). Anything
+  using real models or Ollama gets an integration test marked `@pytest.mark.integration`.
+- CI: `.github/workflows/pipeline.yml`: lint + unit tests; then real Docling + Ollama bge-m3:
+  integration tests, `ingest --sample`, `eval --sample`.
 
 ## Commands
 
 ```
-cd pipeline && uv sync                     # dev environment
-cd pipeline && uv run pytest               # unit tests
-cd pipeline && uv run pytest -m integration  # needs services up
+cd pipeline && uv sync                        # dev environment
+cd pipeline && uv run pytest                  # unit tests
+cd pipeline && uv run pytest -m integration   # needs Ollama with bge-m3; downloads Docling models
 cd pipeline && uv run ruff check . && uv run ruff format --check .
-docker compose up -d                       # with COMPOSE_FILE set in .env
-docker compose run --rm pipeline check
+cd pipeline && uv run companyai ingest --sample && uv run companyai eval --sample
 ```
 
 `make help` lists the same shortcuts (Mac, Linux, WSL).
@@ -66,8 +65,7 @@ docker compose run --rm pipeline check
 
 - Never commit `.env`, anything in `company-docs/` or `eval/questions.csv` (all git-ignored;
   the repository is public).
-- Keep the chat-app track working: changes to `docker-compose.yml` must not require the
-  pipeline secrets.
+- Keep the chat-app track working.
 - Ask before deleting Docker volumes; they hold the company's data.
 - Do not copy Anthropic's Claude skills into `skills/` (licence); write original ones.
 - Branding: DBOT colours and logo live in `theme/` (custom.css + PNGs mounted at

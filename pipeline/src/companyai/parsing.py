@@ -39,9 +39,20 @@ class ParseError(RuntimeError):
 
 @cache
 def converter() -> DocumentConverter:
-    from docling.document_converter import DocumentConverter
+    from docling.datamodel.base_models import InputFormat
+    from docling.datamodel.pipeline_options import PdfPipelineOptions, RapidOcrOptions
+    from docling.document_converter import DocumentConverter, ImageFormatOption, PdfFormatOption
 
-    return DocumentConverter()
+    # OCR for scanned pages: RapidOCR with the English model. The default (Chinese) model
+    # drops the spaces between English words ("nextinspection: 10december2026").
+    # The torch backend uses the PyTorch that Docling installs anyway.
+    options = PdfPipelineOptions(ocr_options=RapidOcrOptions(lang=["en"], backend="torch"))
+    return DocumentConverter(
+        format_options={
+            InputFormat.PDF: PdfFormatOption(pipeline_options=options),
+            InputFormat.IMAGE: ImageFormatOption(pipeline_options=options),
+        }
+    )
 
 
 def parse_document(path: Path) -> list[Block]:

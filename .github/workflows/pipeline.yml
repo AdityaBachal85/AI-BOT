@@ -77,10 +77,12 @@ jobs:
         run: uv run pytest -m integration -v
 
       - name: Read the practice documents
+        if: success() || failure()  # also when an integration test failed
         working-directory: pipeline
         run: uv run companyai ingest --sample
 
       - name: Measure search on the practice questions
+        if: success() || failure()  # also when an integration test failed
         working-directory: pipeline
         run: uv run companyai eval --sample
 
