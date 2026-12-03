@@ -5,8 +5,9 @@ runs on the company's own machines. No cloud AI services; company documents neve
 the company.
 
 The owner builds this step by step with Claude writing the code. They know Docker,
-Kubernetes, PySpark, Databricks, AWS and ML/DL, and mostly work on **Windows** with
-Docker Desktop. Give Windows commands first (PowerShell), Mac/Linux second.
+Kubernetes, PySpark, Databricks, AWS and ML/DL, but those are background only: **prefer
+the simplest approach that works**. They work on **Windows**. Give Windows commands first
+(PowerShell), Mac/Linux second, and assume nothing is installed unless they say so.
 
 ## Two tracks in one repository
 
@@ -18,7 +19,7 @@ Docker Desktop. Give Windows commands first (PowerShell), Mac/Linux second.
    It will replace Open WebUI's built-in document search with our own ingestion,
    Qdrant, PostgreSQL and a RAG API. Plan: `ROADMAP.md`. Guide: `pipeline/README.md`.
 
-**Current phase: Phase 1 built; waiting for the owner to verify it on their PC. Next: Phase 2 (ingestion).** Update this line and the
+**Current focus: run the chat app locally (Phase 0). The pipeline (Phase 1 built and CI-tested) stays off until the chat app works and there is a reason to go further.** Update this line and the
 checkboxes in `ROADMAP.md` when a phase is finished.
 
 ## Pipeline conventions
