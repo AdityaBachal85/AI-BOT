@@ -26,10 +26,29 @@ function Fail($text) {
     exit 1
 }
 
+# Local addresses must never go through a proxy (company laptops often have one set).
+$env:NO_PROXY = "127.0.0.1,localhost"
+$env:no_proxy = $env:NO_PROXY
+
 function Test-Url($url) {
+    # curl.exe ships with Windows 10 and 11; --noproxy skips any system proxy.
+    $curl = Join-Path $env:SystemRoot "System32\curl.exe"
+    if (Test-Path $curl) {
+        try {
+            $code = & $curl -s -o NUL -w "%{http_code}" --noproxy "*" --max-time 5 $url
+            return "$code" -eq "200"
+        } catch {
+            return $false
+        }
+    }
     try {
-        $r = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 5
-        return $r.StatusCode -eq 200
+        $request = [System.Net.WebRequest]::Create($url)
+        $request.Proxy = $null
+        $request.Timeout = 5000
+        $response = $request.GetResponse()
+        $ok = [int]$response.StatusCode -eq 200
+        $response.Close()
+        return $ok
     } catch {
         return $false
     }
