@@ -244,8 +244,11 @@ very long questions or chit-chat retrieve poorly.
 - The AI model is good, not perfect. It can be wrong, especially on numbers and dates.
   The assistants are instructed to say when something is not in the documents, but always
   check important facts against the source document (shown under each answer).
-- The look is set by `theme/custom.css`: a warm cream palette with a terracotta accent, in
-  light and dark mode. It changes colours and fonts only. The chat app still shows
+- The look is set by `theme/`: DBOT navy and blue with the logo's green and gold
+  (`custom.css`), the DBOT logo on the sign-in page (`logo.png`, `logo-dark.png`) and the
+  DBOT icon as the picture of Auto and the assistants (`icon.png`, applied by setup). To use a
+  sharper logo, replace those PNG files (keep the names), then run
+  `docker compose restart open-webui` and `docker compose run --rm setup`. The chat app still shows
   `BOT_NAME (Open WebUI)` in the title: Open WebUI's licence allows removing its branding only
   for deployments of 50 users or fewer, or with their enterprise licence, so this kit leaves it
   in place. See `https://docs.openwebui.com/license`.

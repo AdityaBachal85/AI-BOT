@@ -1,79 +1,128 @@
-/* Company AI theme: warm cream palette with a terracotta accent, in the style of
-   modern assistant apps. Loaded by Open WebUI from /static/custom.css.
-   Edit, then: docker compose restart open-webui  (and hard-refresh the browser)
+/* DBOT theme: brand navy and blue, with the logo's green and gold as accents.
+   Loaded by Open WebUI from /static/custom.css; the logo files in this folder are
+   served from /static/brand/ (see docker-compose.yml).
+   Edit, then: docker compose restart open-webui  (and hard-refresh the browser: Ctrl+F5)
 
-   The app builds every colour from these variables, so changing them restyles
-   everything consistently. Light and dark mode are set separately. */
+   Open WebUI builds every colour from the variables below, so changing them restyles
+   the whole app consistently. Light and dark mode are set separately.
 
-/* ---------- Light mode ---------- */
-html:not(.dark) {
-  --color-white: #faf9f5;      /* page background */
-  --color-black: #1f1e1a;      /* main text */
-  --color-gray-50: #f3f1ea;    /* sidebar, panels, your messages */
-  --color-gray-100: #ebe8de;
-  --color-gray-200: #ded9cb;   /* borders */
-  --color-gray-300: #cbc5b3;
-  --color-gray-400: #a39d8c;
-  --color-gray-500: #7b7665;   /* secondary text */
-  --color-gray-600: #5f5a4c;
-  --color-gray-700: #46423a;
-  --color-gray-800: #302e28;
-  --color-gray-850: #272521;
-  --color-gray-900: #1f1e1a;
-  --color-gray-950: #15140f;
-}
+   Brand colours (from the logo):
+     navy  #002060   blue  #0070c0   green #81cf3b   gold  #e0bb5f            */
 
-/* ---------- Dark mode ---------- */
-html.dark {
-  --color-white: #f3f1ea;      /* main text */
-  --color-black: #1a1915;
-  --color-gray-50: #ebe8de;
-  --color-gray-100: #ded9cb;
-  --color-gray-200: #cbc5b3;
-  --color-gray-300: #a39d8c;
-  --color-gray-400: #8a8575;   /* secondary text */
-  --color-gray-500: #6e6a5e;
-  --color-gray-600: #5a574e;
-  --color-gray-700: #45433c;   /* borders */
-  --color-gray-800: #383631;   /* your messages, panels */
-  --color-gray-850: #302e2a;   /* input box */
-  --color-gray-900: #272521;   /* page background */
-  --color-gray-950: #1f1e1a;   /* sidebar */
-}
-
-/* ---------- Accent: primary buttons (send, sign in, save) ---------- */
 :root {
-  --accent: #c96442;
-  --accent-hover: #b4563a;
+  --dbot-navy: #002060;
+  --dbot-blue: #0070c0;
+  --dbot-green: #81cf3b;
+  --dbot-gold: #e0bb5f;
+  --dbot-stripe: linear-gradient(90deg, var(--dbot-green), var(--dbot-gold), var(--dbot-blue));
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.5rem;
 }
+
+/* ---------- Light mode: white with cool, navy-tinted greys ---------- */
+html:not(.dark) {
+  --color-white: #ffffff;      /* page background */
+  --color-black: #0b1736;      /* main text */
+  --color-gray-50: #f3f5fa;    /* sidebar, panels, your messages */
+  --color-gray-100: #e8ecf4;
+  --color-gray-200: #d8deea;   /* borders */
+  --color-gray-300: #bcc5d6;
+  --color-gray-400: #8f9ab0;
+  --color-gray-500: #66718a;   /* secondary text */
+  --color-gray-600: #4c5670;
+  --color-gray-700: #364058;
+  --color-gray-800: #232c44;
+  --color-gray-850: #1b233a;
+  --color-gray-900: #131a2e;
+  --color-gray-950: #0b1122;
+  --accent: var(--dbot-navy);
+  --accent-hover: var(--dbot-blue);
+  --link: var(--dbot-blue);
+}
+
+/* ---------- Dark mode: deep DBOT navy ---------- */
+html.dark {
+  --color-white: #eef2fa;      /* main text */
+  --color-black: #070c1c;
+  --color-gray-50: #e6ebf5;
+  --color-gray-100: #d6ddeb;
+  --color-gray-200: #b9c3d8;
+  --color-gray-300: #97a3bd;
+  --color-gray-400: #7884a0;   /* secondary text */
+  --color-gray-500: #5d6884;
+  --color-gray-600: #48526d;
+  --color-gray-700: #343e59;   /* borders */
+  --color-gray-800: #253050;   /* your messages, panels */
+  --color-gray-850: #1c2645;   /* input box */
+  --color-gray-900: #131c38;   /* page background */
+  --color-gray-950: #0d1530;   /* sidebar */
+  --accent: var(--dbot-blue);
+  --accent-hover: #1a86d8;
+  --link: #5eaef0;
+}
+
+/* ---------- Primary buttons (send, sign in, save) ---------- */
 html:not(.dark) button.bg-black,
-html.dark button.bg-black {
+html.dark button.bg-black,
+html.dark button.bg-white {
   background-color: var(--accent);
   color: #ffffff;
 }
 html:not(.dark) button.bg-black:hover,
-html.dark button.bg-black:hover {
+html.dark button.bg-black:hover,
+html.dark button.bg-white:hover {
   background-color: var(--accent-hover);
   color: #ffffff;
 }
-
-/* Links and the typing cursor pick up the accent too */
-html:not(.dark) .markdown-prose a,
-html.dark .markdown-prose a {
-  color: var(--accent);
+html:not(.dark) button.bg-black svg,
+html.dark button.bg-black svg,
+html.dark button.bg-white svg {
+  color: #ffffff;
 }
 
-/* Headings inside answers in a serif face, for a calmer, document-like feel */
-.markdown-prose h1,
-.markdown-prose h2,
-.markdown-prose h3 {
-  font-family: Georgia, "Times New Roman", "Noto Serif", serif;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+/* Links in answers */
+.markdown-prose a {
+  color: var(--link);
 }
 
-/* Softer corners on the message input and cards */
-:root {
-  --radius-2xl: 1.25rem;
-  --radius-3xl: 1.5rem;
+/* Bold text in answers in brand navy (light mode), like headings */
+html:not(.dark) .markdown-prose strong,
+html:not(.dark) .markdown-prose h1,
+html:not(.dark) .markdown-prose h2,
+html:not(.dark) .markdown-prose h3 {
+  color: var(--dbot-navy);
+}
+
+/* ---------- Sign-in page: DBOT logo with the brand stripe under it ---------- */
+#auth-login-card::before {
+  content: "";
+  display: block;
+  height: 84px;
+  margin: 0 auto 1rem;
+  background:
+    url("brand/logo.png") center top / auto 64px no-repeat,
+    var(--dbot-stripe) center bottom / 96px 3px no-repeat;
+}
+html.dark #auth-login-card::before {
+  background:
+    url("brand/logo-dark.png") center top / auto 64px no-repeat,
+    var(--dbot-stripe) center bottom / 96px 3px no-repeat;
+}
+#auth-login-card button[type="submit"] {
+  background-color: var(--accent);
+  color: #ffffff;
+}
+#auth-login-card button[type="submit"]:hover {
+  background-color: var(--accent-hover);
+  color: #ffffff;
+}
+html.dark #auth-page > div:first-child {
+  background-color: var(--color-gray-900);
+}
+
+/* ---------- Thin brand stripe along the top of the sidebar ---------- */
+#sidebar {
+  background-image: var(--dbot-stripe);
+  background-size: 100% 3px;
+  background-repeat: no-repeat;
 }

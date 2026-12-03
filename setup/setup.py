@@ -12,6 +12,7 @@ Each run:
 Run it with:  docker compose run --rm setup
 Uses only the Python standard library.
 """
+import base64
 import hashlib
 import json
 import os
@@ -30,6 +31,8 @@ DOCS_DIR = KIT_DIR / "company-docs"
 ASSISTANTS_DIR = KIT_DIR / "assistants"
 SKILLS_DIR = KIT_DIR / "skills"
 ROUTER_FILE = KIT_DIR / "functions" / "auto.py"
+# Picture shown for Auto and the assistants (home screen, beside answers, model menu).
+ICON_FILE = KIT_DIR / "theme" / "icon.png"
 ROUTER_ID = "auto"
 
 COMPANY_NAME = os.environ.get("COMPANY_NAME", "our company")
@@ -461,6 +464,13 @@ def friendly_model_name(model_id):
     return " ".join(parts)
 
 
+def brand_icon():
+    """theme/icon.png as a data URL, the format Open WebUI stores model pictures in."""
+    if not ICON_FILE.is_file():
+        return None
+    return "data:image/png;base64," + base64.b64encode(ICON_FILE.read_bytes()).decode()
+
+
 def register_models(token):
     """Staff can use a model only if it is registered and shared with them. The assistants'
     base model is shared but hidden from the menu; EXTRA_MODELS are shared and visible."""
@@ -528,6 +538,8 @@ def upsert_assistant(token, spec, kb, known_skills):
         # Always-on skills for this assistant; the rest are available by typing "$" in a message.
         "skillIds": [s for s in spec["skills"] if s in known_skills],
     }
+    if brand_icon():
+        meta["profile_image_url"] = brand_icon()
     if spec["uses_documents"]:
         meta["knowledge"] = [{"type": "collection", "id": kb["id"], "name": kb["name"]}]
     form = {
@@ -631,6 +643,8 @@ def install_router(token, kb):
         "access_grants": EVERYONE_CAN_READ,
         "is_active": True,
     }
+    if brand_icon():
+        form["meta"]["profile_image_url"] = brand_icon()
     if get_model(token, ROUTER_ID):
         api("POST", "/api/v1/models/model/update", form, token=token)
     else:

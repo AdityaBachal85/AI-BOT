@@ -61,3 +61,7 @@ docker compose run --rm pipeline check
   pipeline secrets.
 - Ask before deleting Docker volumes; they hold the company's data.
 - Do not copy Anthropic's Claude skills into `skills/` (licence); write original ones.
+- Branding: DBOT colours and logo live in `theme/` (custom.css + PNGs mounted at
+  `/static/brand/`; setup.py sets `theme/icon.png` as the assistants' picture). Add DBOT
+  branding freely, but don't remove or replace Open WebUI's own name/logo/favicon unless the
+  owner confirms 50 users or fewer in any 30 days, or an Open WebUI enterprise licence.

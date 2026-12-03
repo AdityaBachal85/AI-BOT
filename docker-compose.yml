@@ -87,6 +87,8 @@ services:
       - open-webui-data:/app/backend/data
       # Colours and fonts of the chat app. Edit theme/custom.css, then: docker compose restart open-webui
       - ./theme/custom.css:/app/backend/open_webui/static/custom.css:ro
+      # DBOT logo files, served at /static/brand/ (used by custom.css)
+      - ./theme:/app/backend/open_webui/static/brand:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
@@ -129,6 +131,7 @@ services:
       - ./assistants:/kit/assistants:ro
       - ./skills:/kit/skills:ro
       - ./functions:/kit/functions:ro
+      - ./theme:/kit/theme:ro
       - ./company-docs:/kit/company-docs:ro
     environment:
       WEBUI_URL: http://open-webui:8080
