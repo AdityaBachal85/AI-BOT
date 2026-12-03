@@ -198,6 +198,9 @@ def evaluate(
     answers: bool = typer.Option(
         False, "--answers", help="Also let the model answer every question (slow) and check the answers."
     ),
+    quick: bool = typer.Option(
+        False, "--quick", help="With --answers: only every 4th question (about 4 times faster)."
+    ),
     min_correct: float = typer.Option(0.0, help="With --answers: fail below this share of correct answers."),
     min_refused: float = typer.Option(
         0.0, help="With --answers: fail below this share of not-in-docs questions refused."
@@ -253,6 +256,8 @@ def evaluate(
         typer.echo(f"[FAIL] below the required {min_hit_rate:.0%}")
         failed = True
     if answers:
+        if quick:
+            report.questions = report.questions[::4]
         failed |= evaluate_answers(settings, report, min_correct, min_refused)
     if failed:
         raise typer.Exit(1)

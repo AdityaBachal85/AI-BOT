@@ -3,13 +3,15 @@
 
 UV := cd pipeline && uv run
 
-.PHONY: help questions ingest search eval status test test-integration lint format
+.PHONY: help questions ingest search ask eval eval-answers status test test-integration lint format
 
 help:
 	@echo "make questions        check the test set (eval/questions.csv)"
 	@echo "make ingest           read new and changed documents into the index"
 	@echo "make search q=\"...\"   show the passages found for a question"
+	@echo "make ask q=\"...\"      answer a question from the documents"
 	@echo "make eval             measure search on the test set"
+	@echo "make eval-answers     measure search and answers (slow)"
 	@echo "make status           check Ollama and the index"
 	@echo "make test             unit tests"
 	@echo "make test-integration integration tests (Ollama with bge-m3)"
@@ -26,8 +28,14 @@ ingest:
 search:
 	$(UV) companyai search "$(q)" $(s)
 
+ask:
+	$(UV) companyai ask "$(q)" $(s)
+
 eval:
 	$(UV) companyai eval $(s)
+
+eval-answers:
+	$(UV) companyai eval --answers $(s)
 
 status:
 	$(UV) companyai status $(s)

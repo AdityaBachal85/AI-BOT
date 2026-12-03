@@ -4,9 +4,9 @@ The chatbot that answers only from company documents. See [ROADMAP.md](../ROADMA
 for the design and the steps. The Open WebUI chat app in the main [README](../README.md)
 keeps working on its own while this is being built.
 
-So far (steps 1 and 2) it can **read** the documents and **search** them: for any
-question it finds the passages that hold the answer, and it measures how often it gets
-that right on the test set. Answers written by the AI model come in step 3.
+So far (steps 1 to 3) it can **read** the documents, **search** them, and **answer**
+questions from them with sources, measured on the test set. The chat screen comes in step 5;
+until then it is used from PowerShell.
 
 Everything runs on your PC: no Docker, no database server, no internet after the first
 downloads. The search index is one file, `data\companyai\index.db`.
@@ -18,6 +18,7 @@ downloads. The search index is one file, `data\companyai\index.db`.
 | [Docling](https://github.com/docling-project/docling) | Reads PDF (also scanned pages, with OCR), Word, Excel and PowerPoint, keeping headings, tables and page numbers |
 | bge-m3 in Ollama | Turns text into numbers that capture its meaning, for "meaning search"; understands English, Hindi, Marathi and more |
 | SQLite (built into Python) | Stores the passages, a keyword index and the meaning vectors in one file |
+| Chat model in Ollama (default `gemma4:e2b`) | Writes the answer from the passages found |
 
 A search runs both a keyword search and a meaning search and merges the results: keywords
 catch exact things (unit numbers, names, clause numbers), meaning catches questions
@@ -71,6 +72,39 @@ uv run companyai eval --sample
 - `eval` asks every test question and reports how often a correct passage is in the top 5
   (and lists the ones that weren't). This is the number every later change must improve.
 
+## Answers
+
+```powershell
+uv run companyai ask "how much notice must the tower a tenant give" --sample
+uv run companyai ask "what is the repo rate" --sample
+```
+
+The answer cites its sources as [1], [2]; the list under it says which file and page each
+number is. `--passages` also shows the passages the model read.
+
+How "documents only" is enforced:
+
+1. The model gets only the 5 passages found, numbered, with strict rules: use only them,
+   cite every fact, reply `NOT_FOUND` if they don't hold the answer. Temperature 0.
+2. An answer with no citation, or citing a passage it wasn't given, is thrown away and
+   the reply is "I couldn't find this in the documents."
+3. Optional gate (`COMPANYAI_MIN_RELEVANCE`): if no passage is similar enough to the
+   question, the reply is "not in the documents" without asking the model at all.
+
+To measure answers on the whole test set (slow: every question goes to the model, about
+10-60 seconds each on a laptop):
+
+```powershell
+uv run companyai eval --answers --sample
+uv run companyai eval --answers --sample --quick   # only every 4th question: 4 times faster
+```
+
+It lists the questions answered although they are not in the documents (the most serious
+mistake), the ones refused although they are, and answers whose expected facts weren't
+found, and writes every answer to `data\companyai\sample-answers.csv` (`answers.csv` for
+your own documents) to read in Excel. The automatic check looks for the expected numbers
+and names; read the file to judge the wording.
+
 ## Your own documents
 
 ```powershell
@@ -90,7 +124,9 @@ that can't be read is listed as `[FAIL]` and skipped until it changes.
 | Check Ollama and the index | `uv run companyai status` | `make status` |
 | Read documents into the index | `uv run companyai ingest` | `make ingest` |
 | Show passages for a question | `uv run companyai search "question"` | `make search q="question"` |
+| Answer a question, with sources | `uv run companyai ask "question"` | `make ask q="question"` |
 | Measure search on the test set | `uv run companyai eval` | `make eval` |
+| Measure search and answers | `uv run companyai eval --answers` | `make eval-answers` |
 | Check the test set | `uv run companyai questions` | `make questions` |
 | Unit tests | `uv run pytest` | `make test` |
 | Integration tests (real models) | `uv run pytest -m integration` | `make test-integration` |
@@ -109,6 +145,10 @@ Defaults work as they are. To change one, add it to the `.env` in the repository
 | `COMPANYAI_EMBED_MODEL` | `bge-m3` (changing it re-reads every document) |
 | `COMPANYAI_DOCS_DIR` | `company-docs` |
 | `COMPANYAI_INDEX_FILE` | `data/companyai/index.db` |
+| `COMPANYAI_CHAT_MODEL` | `gemma4:e2b` (the model that writes answers) |
+| `COMPANYAI_CONTEXT_LENGTH` | `8192` (tokens the model reads at once) |
+| `COMPANYAI_MIN_RELEVANCE` | `0` (gate off; see Answers) |
+| `COMPANYAI_COMPANY_NAME` | `our company` (named in the model's instructions) |
 
 ## Layout
 
@@ -122,6 +162,7 @@ pipeline/
     embedding.py    meaning vectors from Ollama (bge-m3)
     index.py        the SQLite index and hybrid search
     ingest.py       brings the index up to date with the folder
+    answer.py       answers from the passages, with citations and checks
     evalset.py      the test set: reading, checking, scoring
     cli.py          the companyai command
   tests/            unit tests; integration tests (real models) are marked "integration"
@@ -134,6 +175,8 @@ pipeline/
 | `Ollama is not reachable` | Start the Ollama app (llama icon near the clock). |
 | `The embedding model is not installed` | `ollama pull bge-m3` |
 | `No index yet` | Run `uv run companyai ingest` (or `ingest --sample`) first. |
+| `The chat model is not installed` | `ollama pull gemma4:e2b`, or set `COMPANYAI_CHAT_MODEL` to a model you have (`ollama list`). |
+| An answer takes over a minute | Normal for the first question (the model loads). After that, 10-40 s on a laptop without a graphics card. |
 | `[FAIL] something.pdf: ...` during ingest | The file couldn't be read. Open it to check it isn't damaged or password-protected, and send the message to Claude. |
 | Ingest stops while downloading models | Check the internet connection and run it again; it continues where it stopped. |
 | `uv sync` fails on Windows with a long-path error | Move the repository to a shorter path, e.g. `C:\AI-BOT`. |

@@ -87,10 +87,13 @@ jobs:
         working-directory: pipeline
         run: uv run companyai eval --sample --min-hit-rate 0.95
 
+      # On a CPU-only runner each answer takes about a minute, so pushes answer every 4th
+      # question (~15 min). Run the workflow by hand (Actions > pipeline > Run workflow)
+      # to answer all of them (~1 hour).
       - name: Answer the practice questions with gemma4:e2b
         if: success() || failure()
         working-directory: pipeline
-        run: uv run companyai eval --sample --answers
+        run: uv run companyai eval --sample --answers ${{ github.event_name == 'workflow_dispatch' && ' ' || '--quick' }}
 
       - name: Keep the answers for review
         if: success() || failure()

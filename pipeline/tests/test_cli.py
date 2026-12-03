@@ -167,3 +167,10 @@ def test_eval_answers(with_chat):
     result = runner.invoke(cli.app, ["eval", "--answers", "--min-correct", "0.9"])
     assert result.exit_code == 1
     assert "[FAIL] correct answers below the required 90%" in result.output
+
+
+def test_eval_answers_quick_takes_every_4th_question(with_chat):
+    result = runner.invoke(cli.app, ["eval", "--answers", "--quick"])
+    assert result.exit_code == 0, result.output
+    assert "Answering 1 questions" in result.output
+    assert "correct (automatic check):        1/1 = 100%" in result.output
