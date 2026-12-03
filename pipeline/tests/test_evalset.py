@@ -268,3 +268,5 @@ def test_command_with_no_documents_gives_one_error(monkeypatch, tmp_path):
     assert result.exit_code == 1
     assert result.output.count("[FAIL]") == 1
     assert "Usable questions: 0 answer" in result.output
+    assert "Copy the documents into that folder" in result.output
+    assert "Fix them in Excel" not in result.output

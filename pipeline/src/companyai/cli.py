@@ -73,6 +73,9 @@ def questions() -> None:
         for document in unused:
             typer.echo(f"       {document}")
 
+    if not report.documents:
+        typer.echo("\nCopy the documents into that folder (sub-folders are fine), then run this again.")
+        raise typer.Exit(1)
     if report.errors:
         typer.echo(f"\n{len(report.errors)} problem(s) to fix. Fix them in Excel, then save as CSV UTF-8.")
         raise typer.Exit(1)
