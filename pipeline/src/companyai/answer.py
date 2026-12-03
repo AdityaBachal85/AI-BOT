@@ -252,8 +252,9 @@ def check_facts(expected: str, answer_text: str) -> FactCheck:
 
     The expected answer is split into facts at ";" (summaries list their must-have points
     that way). A fact with numbers needs all its numbers in the answer; a fact without
-    numbers needs half of its words. Good at numbers and names, blind to wording; the
-    answers file is there for a human to judge the rest."""
+    numbers needs half of its words; text in brackets is extra context, not required.
+    Good at numbers and names, blind to wording; the answers file is there for a human
+    to judge the rest."""
     text = expected.split(":", 1)[1] if expected.lower().startswith("must mention:") else expected
     facts = [f.strip() for f in text.split(";") if f.strip()] or [text]
     if len(facts) > 1 and not expected.lower().startswith("must mention:"):
@@ -261,7 +262,9 @@ def check_facts(expected: str, answer_text: str) -> FactCheck:
     numbers, words = _numbers(answer_text), _words(answer_text)
     found, missing = 0, []
     for fact in facts:
-        fact_numbers, fact_words = _numbers(fact), _words(fact)
+        # "(2 BHK, 680 sq ft, sold)" after the answer is extra context, not required.
+        core = re.sub(r"\s*\([^)]*\)", "", fact).strip() or fact
+        fact_numbers, fact_words = _numbers(core), _words(core)
         if fact_numbers:
             ok = fact_numbers <= numbers
         elif fact_words:

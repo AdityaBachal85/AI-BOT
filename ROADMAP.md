@@ -57,9 +57,13 @@ Done when: `companyai questions` shows no `[FAIL]` and no `[WARN]` lines.
 Done when: the correct passage is in the top 5 for at least 90% of the real `answer` questions.
 
 ## Step 3. Answers with citations
-- [ ] Answer gate: threshold tuned on the test set
-- [ ] Strict prompt, temperature 0, `[file, page]` citations, citation check
-- [ ] `companyai ask "question"`; `eval` also scores answers and refusals
+- [x] Answer gate: measured on the practice set; it can't separate the two kinds of question
+  (answerable lowest 0.52, not-in-docs highest 0.64), so it stays off. The prompt does the refusing.
+- [x] Strict prompt, temperature 0, `[file, page]` citations, citation check
+- [x] `companyai ask "question"`; `eval --answers` also scores answers and refusals
+- [x] Practice set in CI (gemma4:e2b, CPU): 11/11 not-in-docs refused, 83% correct by the
+  automatic check, 2 answers wrongly refused, about 50 s per answer
+- [ ] On the laptop with the practice set; then improve to 90% (wrong refusals, counting questions)
 
 Done when: every `not-in-docs` question is refused and at least 90% of answers are correct.
 

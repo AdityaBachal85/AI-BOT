@@ -185,6 +185,9 @@ def test_ollama_chat_check():
         ("No: its status is Sold", "Unit 803 is sold [1].", True),
         ("Yes, on every parking level", "Yes, EV charging is on every parking level [1].", True),
         ("18% per annum; rent is due by the 7th of each month", "Interest is 18% per annum [1].", False),
+        ("₹1,38,04,000 (2 BHK, 680 sq ft, sold)", "The price of unit 1204 is ₹13,804,000 [1].", True),
+        ("The 24th floor (site visit on 12 November 2026)", "Slab work is up to the 24th floor [1].", True),
+        ("The 24th floor (site visit on 12 November 2026)", "Slab work is up to the 20th floor [1].", False),
     ],
 )
 def test_check_facts(expected, answer_text, ok):
