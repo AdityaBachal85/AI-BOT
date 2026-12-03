@@ -25,6 +25,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from companyai.documents import is_document, list_documents  # noqa: F401  (re-exported)
+
 COLUMNS = ("id", "type", "question", "expected_answer", "source", "pages", "notes")
 REQUIRED_COLUMNS = ("id", "type", "question", "expected_answer", "source")
 ANSWER = "answer"
@@ -71,26 +73,6 @@ class Report:
 
 
 # ---------------------------------------------------------------- documents
-
-
-def is_document(path: Path) -> bool:
-    """Same rule as the chat app: files starting with "_" or "." are ignored, and so
-    are the "~$" lock files Office leaves next to open documents."""
-    return path.is_file() and not path.name.startswith(("_", ".", "~$"))
-
-
-def list_documents(docs_dir: Path) -> list[str]:
-    """Every document under docs_dir, as a path relative to it with "/" separators."""
-    if not docs_dir.is_dir():
-        return []
-    found = []
-    for path in docs_dir.rglob("*"):
-        relative = path.relative_to(docs_dir)
-        if any(part.startswith((".", "_")) for part in relative.parts[:-1]):
-            continue
-        if is_document(path):
-            found.append(relative.as_posix())
-    return sorted(found, key=str.lower)
 
 
 def match_document(name: str, documents: Sequence[str]) -> tuple[str | None, str]:
@@ -282,13 +264,6 @@ def load(text: str, documents: Sequence[str]) -> Report:
             f'{len(report.not_in_docs)} "{NOT_IN_DOCS}" questions; aim for at least {GOAL_NOT_IN_DOCS}.'
         )
     return report
-
-
-def sample_paths(questions_file: Path) -> tuple[Path, Path]:
-    """The practice set next to the real test set: eval/sample/questions.csv and
-    eval/sample/company-docs/ (made-up documents, safe to publish)."""
-    folder = questions_file.parent / "sample"
-    return folder / "questions.csv", folder / "company-docs"
 
 
 def load_file(path: Path, docs_dir: Path) -> Report:

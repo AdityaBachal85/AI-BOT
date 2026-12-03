@@ -1,16 +1,18 @@
 from __future__ import annotations
 
-import socket
+import hashlib
+import re
+from collections.abc import Sequence
+from pathlib import Path
 
+import numpy as np
 import pytest
 
-from companyai.config import Settings, get_settings
+from companyai.config import get_settings
+from companyai.embedding import normalize
 
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SAMPLE_DOCS = REPO_ROOT / "eval" / "sample" / "company-docs"
 
 
 @pytest.fixture(autouse=True)
@@ -20,35 +22,26 @@ def _clean_settings_cache():
     get_settings.cache_clear()
 
 
-@pytest.fixture
-def unreachable() -> Settings:
-    """Settings with all secrets set, pointing at ports where nothing listens."""
-    port = free_port()
-    return Settings(
-        _env_file=None,
-        qdrant_url=f"http://127.0.0.1:{port}",
-        qdrant_api_key="k",
-        pipeline_db_host="127.0.0.1",
-        pipeline_db_port=port,
-        pipeline_db_password="p",
-        s3_url=f"http://127.0.0.1:{port}",
-        s3_access_key="a",
-        s3_secret_key="s",
-    )
+class FakeEmbedder:
+    """Bag-of-words vectors: texts sharing words point the same way. Deterministic and
+    instant, so search logic can be tested without Ollama."""
 
+    name = "fake-embed"
+    dims = 512
 
-@pytest.fixture(scope="session")
-def s3_server():
-    """A local S3 API (moto) for unit tests."""
-    from moto.server import ThreadedMotoServer
+    def __init__(self) -> None:
+        self.calls: list[list[str]] = []
 
-    port = free_port()
-    server = ThreadedMotoServer(ip_address="127.0.0.1", port=port, verbose=False)
-    server.start()
-    yield f"http://127.0.0.1:{port}"
-    server.stop()
+    def embed(self, texts: Sequence[str]) -> np.ndarray:
+        self.calls.append(list(texts))
+        rows = np.zeros((len(texts), self.dims), dtype=np.float32)
+        for i, text in enumerate(texts):
+            for word in re.findall(r"\w+", text.lower()):
+                h = int(hashlib.md5(word.encode()).hexdigest(), 16)
+                rows[i, h % self.dims] += 1.0
+        return normalize(rows)
 
 
 @pytest.fixture
-def s3_settings(s3_server, unreachable) -> Settings:
-    return unreachable.model_copy(update={"s3_url": s3_server, "s3_bucket": f"test-{free_port()}"})
+def fake_embedder() -> FakeEmbedder:
+    return FakeEmbedder()

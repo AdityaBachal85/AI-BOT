@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import pytest
 from typer.testing import CliRunner
 
-from companyai import __version__, cli
+from companyai import __version__, cli, parsing
 from companyai.config import Settings
+from companyai.embedding import OllamaError
+from companyai.parsing import HEADING, TEXT, Block
 
 runner = CliRunner()
 
@@ -14,24 +17,102 @@ def test_version():
     assert result.output.strip() == __version__
 
 
-def test_check_fails_with_exit_code_1_when_secrets_missing(monkeypatch):
-    monkeypatch.setattr(cli, "get_settings", lambda: Settings(_env_file=None))
-    result = runner.invoke(cli.app, ["check"])
-    assert result.exit_code == 1
-    assert "[FAIL] Settings" in result.output
-    assert "QDRANT_API_KEY" in result.output
-
-
-def test_check_and_init_against_s3(monkeypatch, s3_settings):
-    monkeypatch.setattr(cli, "get_settings", lambda: s3_settings)
-    result = runner.invoke(cli.app, ["init"])
-    assert result.exit_code == 0, result.output
-    assert "[ OK ] S3 bucket" in result.output
-
-    result = runner.invoke(cli.app, ["check"])
-    # PostgreSQL and Qdrant are not running in unit tests, S3 is.
-    assert result.exit_code == 1
-    assert (
-        f"[ OK ] S3 storage  {s3_settings.s3_endpoint}  bucket '{s3_settings.s3_bucket}' ready"
-        in result.output
+@pytest.fixture
+def workspace(tmp_path, monkeypatch, fake_embedder):
+    """A repository with two documents, the questions about them, and a fake Ollama."""
+    docs = tmp_path / "company-docs"
+    docs.mkdir()
+    (docs / "Tower A lease.pdf").write_text("Licence fee\nThe licence fee is ₹1,85,000 per month.")
+    (docs / "Leave policy.docx").write_text("Leave\nEmployees get 24 paid leaves a year.")
+    (tmp_path / "eval").mkdir()
+    (tmp_path / "eval" / "questions.csv").write_text(
+        "id,type,question,expected_answer,source,pages,notes\n"
+        'Q1,answer,What is the licence fee?,"₹1,85,000",Tower A lease.pdf,1,\n'
+        "Q2,answer,How many paid leaves?,24,Leave policy.docx,,\n"
+        "Q3,answer,Who is the licensee?,Nirmal,Tower A lease.pdf,4,\n"
+        "Q4,not-in-docs,What is the repo rate?,,,,\n",
+        encoding="utf-8",
     )
+    settings = Settings(_env_file=None).resolved(tmp_path)
+    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    monkeypatch.setattr(cli, "embedder_for", lambda s: fake_embedder)
+
+    def parse(path):
+        heading, text = path.read_text().split("\n", 1)
+        return [Block(HEADING, heading, 1), Block(TEXT, text, 1 if path.suffix == ".pdf" else None)]
+
+    monkeypatch.setattr(parsing, "parse_document", parse)
+    return settings
+
+
+def test_ingest_search_eval(workspace):
+    result = runner.invoke(cli.app, ["ingest"])
+    assert result.exit_code == 0, result.output
+    assert "Added 2, updated 0, unchanged 0, removed 0, failed 0. 2 passages in the index." in result.output
+    assert workspace.index_file.is_file()
+
+    result = runner.invoke(cli.app, ["ingest"])
+    assert "Added 0, updated 0, unchanged 2" in result.output
+
+    result = runner.invoke(cli.app, ["search", "licence fee per month", "-k", "1"])
+    assert result.exit_code == 0, result.output
+    assert "1. Tower A lease.pdf, page 1  (Licence fee)" in result.output
+    assert "₹1,85,000" in result.output
+
+    result = runner.invoke(cli.app, ["eval", "-k", "1"])
+    assert result.exit_code == 0, result.output
+    assert "(3 answer questions)" in result.output
+    assert "Q3  Who is the licensee?" in result.output  # page 4 doesn't exist: a miss
+    assert "expected: Tower A lease.pdf, pages 4" in result.output
+    assert "Found in top 1: 2/3 = 67%" in result.output
+
+    result = runner.invoke(cli.app, ["eval", "-k", "1", "--min-hit-rate", "0.9"])
+    assert result.exit_code == 1
+    assert "[FAIL] below the required 90%" in result.output
+
+
+def test_search_and_eval_need_an_index(workspace):
+    for command in (["search", "rent"], ["eval"]):
+        result = runner.invoke(cli.app, command)
+        assert result.exit_code == 1
+        assert "No index yet. Run first:  uv run companyai ingest" in result.output
+
+
+def test_sample_uses_its_own_index(workspace):
+    result = runner.invoke(cli.app, ["search", "rent", "--sample"])
+    assert "uv run companyai ingest --sample" in result.output
+
+
+def test_ingest_reports_failed_files(workspace, monkeypatch):
+    def parse(path):
+        raise parsing.ParseError("no text found")
+
+    monkeypatch.setattr(parsing, "parse_document", parse)
+    result = runner.invoke(cli.app, ["ingest"])
+    assert result.exit_code == 0
+    assert "failed 2" in result.output
+    assert "[FAIL] Leave policy.docx: no text found" in result.output
+
+
+def test_ollama_problems_are_explained(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli, "get_settings", lambda: Settings(_env_file=None).resolved(tmp_path))
+
+    class Down:
+        def __init__(self, *args):
+            pass
+
+        def check(self):
+            raise OllamaError("Ollama is not reachable at http://127.0.0.1:11434. Start the Ollama app")
+
+    monkeypatch.setattr(cli, "OllamaEmbedder", Down)
+    result = runner.invoke(cli.app, ["status"])
+    assert result.exit_code == 1
+    assert "[FAIL] Ollama is not reachable" in result.output
+
+
+def test_status(workspace):
+    runner.invoke(cli.app, ["ingest"])
+    result = runner.invoke(cli.app, ["status"])
+    assert result.exit_code == 0, result.output
+    assert "[ OK ] Ollama" in result.output
+    assert "2 documents, 2 passages, 0 failed" in result.output

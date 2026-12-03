@@ -1,8 +1,8 @@
-"""Settings, read from environment variables and the repository's .env file.
+"""Settings, from environment variables and the repository's .env file.
 
-Inside Docker, docker compose passes the variables (service names as hosts).
-On a developer machine, the .env at the repository root is found automatically
-and the services are reached on localhost through the ports compose publishes.
+All names start with COMPANYAI_ so they never clash with the chat app's settings in the
+same .env (for example COMPANYAI_OLLAMA_URL, not OLLAMA_URL, which the Docker setup uses).
+Relative paths are relative to the repository root, wherever the command runs.
 """
 
 from __future__ import annotations
@@ -10,11 +10,8 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import SecretStr, field_validator
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-DB_NAME = "companyai"
-DB_USER = "companyai"
 
 
 def find_repo_root(start: Path | None = None) -> Path | None:
@@ -35,65 +32,46 @@ def find_env_file(start: Path | None = None) -> Path | None:
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(extra="ignore", env_ignore_empty=True)
+    model_config = SettingsConfigDict(env_prefix="COMPANYAI_", extra="ignore", env_ignore_empty=True)
 
-    # Qdrant (vector database)
-    qdrant_url: str | None = None
-    qdrant_port: int = 6333
-    qdrant_api_key: SecretStr | None = None
-
-    # PostgreSQL (structured data: prices, inventory, logs)
-    pipeline_db_host: str = "localhost"
-    pipeline_db_port: int = 5432
-    pipeline_db_password: SecretStr | None = None
-
-    # S3-compatible storage for the original documents.
-    # Local: SeaweedFS from docker compose. AWS: set S3_URL=https://s3.<region>.amazonaws.com
-    s3_url: str | None = None
-    s3_port: int = 8333
-    s3_region: str = "us-east-1"
-    s3_access_key: SecretStr | None = None
-    s3_secret_key: SecretStr | None = None
-    s3_bucket: str = "company-docs"
-
-    # Folder with the company documents to ingest.
+    # Folder with the company documents.
     docs_dir: Path = Path("company-docs")
-
     # The test set: real questions with known answers (see eval/README.md).
     questions_file: Path = Path("eval/questions.csv")
+    # The search index (one SQLite file). data/ is not uploaded to GitHub.
+    index_file: Path = Path("data/companyai/index.db")
 
-    @field_validator("qdrant_url", "s3_url")
+    # The local Ollama app, and the embedding model it serves.
+    ollama_url: str = "http://127.0.0.1:11434"
+    embed_model: str = "bge-m3"
+
+    @field_validator("ollama_url")
     @classmethod
-    def _strip_slash(cls, value: str | None) -> str | None:
-        return value.rstrip("/") if value else value
+    def _strip_slash(cls, value: str) -> str:
+        return value.rstrip("/")
 
-    @property
-    def qdrant_endpoint(self) -> str:
-        return self.qdrant_url or f"http://localhost:{self.qdrant_port}"
-
-    @property
-    def s3_endpoint(self) -> str:
-        return self.s3_url or f"http://localhost:{self.s3_port}"
-
-    def missing_secrets(self) -> list[str]:
-        """Names of required secrets that are not set."""
-        required = {
-            "QDRANT_API_KEY": self.qdrant_api_key,
-            "PIPELINE_DB_PASSWORD": self.pipeline_db_password,
-            "S3_ACCESS_KEY": self.s3_access_key,
-            "S3_SECRET_KEY": self.s3_secret_key,
+    def resolved(self, root: Path | None) -> Settings:
+        if root is None:
+            return self
+        update = {
+            name: root / getattr(self, name)
+            for name in ("docs_dir", "questions_file", "index_file")
+            if not getattr(self, name).is_absolute()
         }
-        return [name for name, value in required.items() if not value or not value.get_secret_value()]
+        return self.model_copy(update=update)
+
+    def sample(self) -> Settings:
+        """The practice set in eval/sample/ (made-up documents), with its own index."""
+        folder = self.questions_file.parent / "sample"
+        return self.model_copy(
+            update={
+                "docs_dir": folder / "company-docs",
+                "questions_file": folder / "questions.csv",
+                "index_file": self.index_file.with_name("sample-index.db"),
+            }
+        )
 
 
 @lru_cache
 def get_settings() -> Settings:
-    root = find_repo_root()
-    settings = Settings(_env_file=find_env_file())
-    if root:
-        # Relative paths are relative to the repository root, wherever the command runs.
-        if not settings.docs_dir.is_absolute():
-            settings.docs_dir = root / settings.docs_dir
-        if not settings.questions_file.is_absolute():
-            settings.questions_file = root / settings.questions_file
-    return settings
+    return Settings(_env_file=find_env_file()).resolved(find_repo_root())

@@ -308,8 +308,8 @@ def test_command_with_no_documents_gives_one_error(monkeypatch, tmp_path):
 
 
 def test_sample_set_is_complete_and_valid():
-    path, docs = evalset.sample_paths(REPO_ROOT / "eval" / "questions.csv")
-    report = evalset.load_file(path, docs)
+    sample = Settings(_env_file=None).resolved(REPO_ROOT).sample()
+    report = evalset.load_file(sample.questions_file, sample.docs_dir)
     assert report.errors == []
     assert report.warnings == []
     assert len(report.documents) == 6
@@ -319,8 +319,7 @@ def test_sample_set_is_complete_and_valid():
 
 
 def test_questions_command_sample(monkeypatch):
-    settings = Settings(_env_file=None, questions_file=REPO_ROOT / "eval" / "questions.csv")
-    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    monkeypatch.setattr(cli, "get_settings", lambda: Settings(_env_file=None).resolved(REPO_ROOT))
     result = CliRunner().invoke(cli.app, ["questions", "--sample"])
     assert result.exit_code == 0, result.output
     assert "(6 files)" in result.output

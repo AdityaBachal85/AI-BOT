@@ -1,42 +1,24 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from companyai.config import Settings, find_env_file, get_settings
 
 
-def test_defaults_point_at_localhost():
+def test_defaults():
     s = Settings(_env_file=None)
-    assert s.qdrant_endpoint == "http://localhost:6333"
-    assert s.s3_endpoint == "http://localhost:8333"
-    assert (s.pipeline_db_host, s.pipeline_db_port) == ("localhost", 5432)
+    assert s.ollama_url == "http://127.0.0.1:11434"
+    assert s.embed_model == "bge-m3"
+    assert s.index_file == Path("data/companyai/index.db")
 
 
-def test_published_ports_follow_env(monkeypatch):
-    monkeypatch.setenv("QDRANT_PORT", "7333")
-    monkeypatch.setenv("S3_PORT", "9333")
+def test_settings_use_their_own_prefix_and_ignore_chat_app_names(monkeypatch):
+    monkeypatch.setenv("OLLAMA_URL", "http://host.docker.internal:11434")  # the Docker chat app's
+    monkeypatch.setenv("EMBEDDING_MODEL", "embeddinggemma")  # the chat app's
+    monkeypatch.setenv("COMPANYAI_OLLAMA_URL", "http://10.0.0.5:11434/")
     s = Settings(_env_file=None)
-    assert s.qdrant_endpoint == "http://localhost:7333"
-    assert s.s3_endpoint == "http://localhost:9333"
-
-
-def test_explicit_urls_win_and_lose_trailing_slash(monkeypatch):
-    monkeypatch.setenv("QDRANT_URL", "http://qdrant:6333/")
-    monkeypatch.setenv("S3_URL", "http://seaweedfs:8333/")
-    s = Settings(_env_file=None)
-    assert s.qdrant_endpoint == "http://qdrant:6333"
-    assert s.s3_endpoint == "http://seaweedfs:8333"
-
-
-def test_empty_secrets_count_as_missing(monkeypatch):
-    monkeypatch.setenv("QDRANT_API_KEY", "")
-    monkeypatch.setenv("PIPELINE_DB_PASSWORD", "pw")
-    s = Settings(_env_file=None)
-    assert s.qdrant_api_key is None
-    assert s.missing_secrets() == ["QDRANT_API_KEY", "S3_ACCESS_KEY", "S3_SECRET_KEY"]
-
-
-def test_secrets_are_not_printed():
-    s = Settings(_env_file=None, pipeline_db_password="hunter2")
-    assert "hunter2" not in repr(s)
+    assert s.ollama_url == "http://10.0.0.5:11434"
+    assert s.embed_model == "bge-m3"
 
 
 def test_find_env_file_walks_up_to_the_compose_folder(tmp_path):
@@ -44,7 +26,7 @@ def test_find_env_file_walks_up_to_the_compose_folder(tmp_path):
     nested = tmp_path / "pipeline" / "src"
     nested.mkdir(parents=True)
     assert find_env_file(nested) is None  # no .env yet
-    (tmp_path / ".env").write_text("QDRANT_API_KEY=abc\n")
+    (tmp_path / ".env").write_text("COMPANYAI_EMBED_MODEL=x\n")
     assert find_env_file(nested) == tmp_path / ".env"
 
 
@@ -52,35 +34,36 @@ def test_find_env_file_outside_a_repo(tmp_path):
     assert find_env_file(tmp_path) is None
 
 
-def test_get_settings_reads_repo_env_and_resolves_docs_dir(tmp_path, monkeypatch):
-    for name in ("QDRANT_API_KEY", "DOCS_DIR"):
-        monkeypatch.delenv(name, raising=False)
+def test_get_settings_reads_repo_env_and_resolves_paths(tmp_path, monkeypatch):
+    monkeypatch.delenv("COMPANYAI_EMBED_MODEL", raising=False)
     (tmp_path / "docker-compose.yml").write_text("services: {}\n")
-    (tmp_path / ".env").write_text('QDRANT_API_KEY=from-env-file\nCOMPANY_NAME="Ignored Co"\n')
+    (tmp_path / ".env").write_text('COMPANYAI_EMBED_MODEL=from-env-file\nCOMPANY_NAME="Ignored Co"\n')
     work = tmp_path / "pipeline"
     work.mkdir()
     monkeypatch.chdir(work)
-
     s = get_settings()
-    assert s.qdrant_api_key.get_secret_value() == "from-env-file"
+    assert s.embed_model == "from-env-file"
     assert s.docs_dir == tmp_path / "company-docs"
+    assert s.questions_file == tmp_path / "eval" / "questions.csv"
+    assert s.index_file == tmp_path / "data" / "companyai" / "index.db"
 
 
 def test_environment_beats_env_file(tmp_path, monkeypatch):
     (tmp_path / "docker-compose.yml").write_text("services: {}\n")
-    (tmp_path / ".env").write_text("QDRANT_API_KEY=from-file\n")
+    (tmp_path / ".env").write_text("COMPANYAI_EMBED_MODEL=from-file\n")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("QDRANT_API_KEY", "from-environment")
-    assert get_settings().qdrant_api_key.get_secret_value() == "from-environment"
+    monkeypatch.setenv("COMPANYAI_EMBED_MODEL", "from-environment")
+    assert get_settings().embed_model == "from-environment"
 
 
-def test_get_settings_resolves_paths_from_repo_root_without_env(tmp_path, monkeypatch):
-    (tmp_path / "docker-compose.yml").write_text("services: {}\n")
-    nested = tmp_path / "pipeline"
-    nested.mkdir()
-    monkeypatch.chdir(nested)
-    for name in ("DOCS_DIR", "QUESTIONS_FILE"):
-        monkeypatch.delenv(name, raising=False)
-    s = get_settings()
-    assert s.docs_dir == tmp_path / "company-docs"
-    assert s.questions_file == tmp_path / "eval" / "questions.csv"
+def test_absolute_paths_are_kept(tmp_path):
+    s = Settings(_env_file=None, docs_dir=tmp_path / "docs").resolved(Path("/repo"))
+    assert s.docs_dir == tmp_path / "docs"
+    assert s.index_file == Path("/repo/data/companyai/index.db")
+
+
+def test_sample_settings_have_their_own_index(tmp_path):
+    s = Settings(_env_file=None).resolved(tmp_path).sample()
+    assert s.docs_dir == tmp_path / "eval" / "sample" / "company-docs"
+    assert s.questions_file == tmp_path / "eval" / "sample" / "questions.csv"
+    assert s.index_file == tmp_path / "data" / "companyai" / "sample-index.db"
