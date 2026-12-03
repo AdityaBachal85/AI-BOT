@@ -15,6 +15,10 @@ the simplest approach that works**. They work on **Windows**. Give Windows comma
    `setup/setup.py` configures it through its API: assistants (`assistants/*.md`),
    skills (`skills/*/SKILL.md`), the "Auto" router (`functions/auto.py`) and the
    document library from `company-docs/`. Guide: `README.md`. Non-technical staff use this.
+   **Without Docker on Windows:** `start-windows.ps1` runs Open WebUI natively via uv
+   (`uvx open-webui@0.12.3`) against the Ollama app, with the same settings from `.env`,
+   data in `data/`, theme copied into `data/static` after each start (Open WebUI resets that
+   folder on startup), then runs `setup/setup.py`. The owner's 16 GB laptop uses this route.
 2. **Custom pipeline (being built):** `pipeline/`, the `companyai` Python package.
    It will replace Open WebUI's built-in document search with our own ingestion,
    Qdrant, PostgreSQL and a RAG API. Plan: `ROADMAP.md`. Guide: `pipeline/README.md`.

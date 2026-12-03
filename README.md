@@ -118,6 +118,30 @@ detect-hardware script. It finds the app and sets `COMPOSE_PROFILES=` (empty) an
 
 ---
 
+### Windows without Docker
+
+If Docker gives trouble, or the PC is a 16 GB laptop, run everything natively instead. It
+uses less memory, and the result is the same app with the same assistants and DBOT theme.
+
+1. Install **Ollama** from [ollama.com](https://ollama.com/download) and download the models
+   it should run (match `CHAT_MODEL` and `EMBEDDING_MODEL` in `.env`):
+   ```
+   ollama pull gemma4:e2b
+   ollama pull embeddinggemma
+   ```
+2. Create `.env` as in step 3 above.
+3. In PowerShell, in this folder:
+   ```
+   powershell -ExecutionPolicy Bypass -File start-windows.ps1
+   ```
+   The first run installs [uv](https://docs.astral.sh/uv/), Python and Open WebUI (1 to 2 GB,
+   10 to 20 minutes). It starts the chat app in a minimised window titled **DBOT AI server**,
+   applies the theme, creates the assistants, loads `company-docs` and opens the browser.
+
+Run the same command after a restart, or after adding documents. To stop the bot, close the
+**DBOT AI server** window. Users, chats and documents are stored in the `data` folder.
+Don't run the Docker version at the same time: both use port 3000.
+
 ## 3. Let your team in
 
 1. Find the computer's address on your office network (Windows: `ipconfig`, look for *IPv4 Address*;
