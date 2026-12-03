@@ -126,6 +126,8 @@ services:
       open-webui:
         condition: service_started
     entrypoint: ["python", "/kit/setup/setup.py"]
+    # A small init process passes Ctrl+C and "docker stop" on to setup, so it stops at once.
+    init: true
     volumes:
       - ./setup:/kit/setup:ro
       - ./assistants:/kit/assistants:ro

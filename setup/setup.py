@@ -16,6 +16,7 @@ import base64
 import hashlib
 import json
 import os
+import signal
 import sys
 import time
 import urllib.error
@@ -194,6 +195,7 @@ def wait_for_models(token):
         if not announced:
             say(f"Waiting for AI models to finish downloading: {', '.join(missing)}")
             say("  (first run only; this can take a while. Progress: docker compose logs -f model-download)")
+            say("  Press Ctrl+C to stop waiting. Nothing is lost; run setup again when the download is done.")
             announced = True
         time.sleep(15)
 
@@ -689,6 +691,8 @@ def main():
 
 
 if __name__ == "__main__":
+    # "docker stop" sends SIGTERM; treat it like Ctrl+C so the container ends at once.
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
     try:
         main()
     except ApiError as e:
