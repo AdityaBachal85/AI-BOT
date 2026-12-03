@@ -144,9 +144,44 @@ def test_excel_leftovers_are_tolerated():
     assert [q.id for q in report.questions] == ["Q1", "Q2"]
 
 
-def test_missing_columns_and_empty_file():
-    assert "Missing column(s): expected_answer, source" in evalset.load("id,type,question\n", DOCS).errors[0]
+def test_missing_columns_shows_the_first_row_and_empty_file():
+    error = evalset.load("Question,Answer,File\nRent?,5,a.pdf\n", DOCS).errors[0]
+    assert "No header row found" in error
+    assert '(the first row now is: "Question, Answer, File")' in error
     assert "empty" in evalset.load("", DOCS).errors[0]
+    assert "empty" in evalset.load("\n\n", DOCS).errors[0]
+
+
+def test_title_rows_above_the_header_are_skipped():
+    report = evalset.load(
+        "DBOT test questions,,,\n\n" + HEADER + "Q1,answer,Rent?,5,Price list.xlsx,,\n", DOCS
+    )
+    assert report.errors == []
+    assert report.questions[0].row == 4
+
+
+def test_unicode_text_from_excel_is_read():
+    text = "id\ttype\tquestion\texpected_answer\tsource\nQ1\tanswer\tRent?\t₹5\tPrice list.xlsx\n"
+    report = evalset.load(evalset.decode(text.encode("utf-16")), DOCS)
+    assert report.errors == []
+    assert report.questions[0].expected_answer == "₹5"
+
+
+def test_excel_workbook_renamed_to_csv(tmp_path):
+    workbook = tmp_path / "questions.csv"
+    workbook.write_bytes(b"PK\x03\x04 rest of a zip file")
+    report = evalset.load_file(workbook, tmp_path)
+    assert len(report.errors) == 1
+    assert "Excel workbook (.xlsx), not a CSV file" in report.errors[0]
+
+
+def test_test_set_inside_company_docs_is_an_error():
+    report = load(
+        "Q1,answer,Rent?,5,Price list.xlsx,,\n", documents=[*DOCS, "questions.csv", "eval/My Questions.xlsx"]
+    )
+    assert len(report.errors) == 2
+    assert report.errors[0].startswith('"questions.csv" is in company-docs. Move it out')
+    assert "My Questions.xlsx" in report.errors[1]
 
 
 def test_no_documents_is_one_clear_error_not_one_per_row():

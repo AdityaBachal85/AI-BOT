@@ -119,9 +119,20 @@ def match_document(name: str, documents: Sequence[str]) -> tuple[str | None, str
 # ---------------------------------------------------------------- reading the file
 
 
+class FileFormatError(ValueError):
+    """The file is not a CSV file at all, e.g. an Excel workbook renamed to .csv."""
+
+
 def decode(data: bytes) -> str:
-    """Excel saves "CSV UTF-8" with a byte-order mark and plain "CSV" in the Windows
-    code page; accept both."""
+    """Excel saves "CSV UTF-8" with a byte-order mark, plain "CSV" in the Windows code
+    page and "Unicode Text" as UTF-16; accept all three."""
+    if data.startswith(b"PK\x03\x04"):
+        raise FileFormatError(
+            "This is an Excel workbook (.xlsx), not a CSV file. In Excel use File > Save As and "
+            'pick "CSV UTF-8 (Comma delimited)".'
+        )
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return data.decode("utf-16")
     try:
         return data.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -153,28 +164,43 @@ def load(text: str, documents: Sequence[str]) -> Report:
     """Read and check a test set. Problems that make a row unusable are errors;
     things worth improving are warnings."""
     report = Report(documents=list(documents))
-    first_line = text.split("\n", 1)[0]
-    delimiter = ";" if first_line.count(";") > first_line.count(",") else ","
-    reader = csv.reader(io.StringIO(text), delimiter=delimiter)
-    try:
-        header = next(reader)
-    except StopIteration:
+    misplaced = [doc for doc in documents if re.search(r"questions[^/]*\.(csv|xlsx)$", doc, re.I)]
+    for doc in misplaced:
+        report.errors.append(
+            f'"{doc}" is in company-docs. Move it out: the chatbot would read the expected answers '
+            "from it, and the test would mean nothing. The test set belongs in the eval folder."
+        )
+    if not text.strip():
         report.errors.append("The file is empty. Start from eval/questions.example.csv.")
         return report
-    columns = [column_name(h) for h in header]
-    missing = [c for c in REQUIRED_COLUMNS if c not in columns]
-    if missing:
+    first_line = text.split("\n", 1)[0]
+    delimiter = max(("\t", ";", ","), key=first_line.count)
+    rows = list(csv.reader(io.StringIO(text), delimiter=delimiter))
+    # The header is normally the first row; allow a title row or blank rows above it.
+    header_at = next(
+        (
+            i
+            for i, row in enumerate(rows[:10])
+            if all(c in {column_name(h) for h in row} for c in REQUIRED_COLUMNS)
+        ),
+        None,
+    )
+    if header_at is None:
+        first = next((row for row in rows if any(cell.strip() for cell in row)), [])
+        shown = ", ".join(cell.strip() for cell in first if cell.strip())[:120]
         report.errors.append(
-            f"Missing column(s): {', '.join(missing)}. The first row must be: {','.join(COLUMNS)}"
+            f"No header row found. The first row must be exactly: {','.join(COLUMNS)} "
+            f'(the first row now is: "{shown}"). Start from eval/questions.example.csv.'
         )
         return report
+    columns = [column_name(h) for h in rows[header_at]]
     if not documents:
         report.errors.append("No documents found in company-docs. Put the documents there first.")
         return report
 
     seen_ids: dict[str, int] = {}
     seen_questions: dict[str, int] = {}
-    for row_number, values in enumerate(reader, start=2):
+    for row_number, values in enumerate(rows[header_at + 1 :], start=header_at + 2):
         cells = {name: (values[i].strip() if i < len(values) else "") for i, name in enumerate(columns)}
         if not any(cells.values()):
             continue  # Excel leaves empty rows behind
@@ -259,7 +285,12 @@ def load(text: str, documents: Sequence[str]) -> Report:
 
 
 def load_file(path: Path, docs_dir: Path) -> Report:
-    return load(decode(path.read_bytes()), list_documents(docs_dir))
+    documents = list_documents(docs_dir)
+    try:
+        text = decode(path.read_bytes())
+    except FileFormatError as error:
+        return Report(errors=[str(error)], documents=documents)
+    return load(text, documents)
 
 
 # ---------------------------------------------------------------- scoring retrieval
