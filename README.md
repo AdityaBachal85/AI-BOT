@@ -264,3 +264,12 @@ very long questions or chit-chat retrieve poorly.
 When someone asks a question, Open WebUI finds the 5 most relevant passages in the document
 library (using the `embeddinggemma` model), gives them to the chat model together with the
 assistant's instructions, and streams back the answer with sources.
+
+---
+
+## For developers: the custom pipeline
+
+A second track is being built in [`pipeline/`](pipeline/README.md): our own document
+ingestion, vector search (Qdrant), structured data (PostgreSQL) and a RAG API that the
+chat app will use. It is optional and off by default; the steps above don't need it.
+The plan is in [ROADMAP.md](ROADMAP.md).

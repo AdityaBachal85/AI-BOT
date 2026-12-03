@@ -1,0 +1,99 @@
+# Runs on every push and pull request that touches the pipeline:
+#   test   lint + unit tests (no services)
+#   stack  starts the real PostgreSQL, Qdrant and SeaweedFS containers, builds the
+#          pipeline image, runs "init" and "check" in it, then the integration tests.
+name: pipeline
+
+on:
+  push:
+    paths:
+      - "pipeline/**"
+      - "docker-compose.yml"
+      - ".env.example"
+      - "Makefile"
+      - ".github/workflows/pipeline.yml"
+  pull_request:
+    paths:
+      - "pipeline/**"
+      - "docker-compose.yml"
+      - ".env.example"
+      - "Makefile"
+      - ".github/workflows/pipeline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.13.8"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+      - run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Unit tests
+        run: uv run pytest
+
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Create .env with throwaway secrets
+        run: |
+          cp .env.example .env
+          sed -i \
+            -e "s/^WEBUI_SECRET_KEY=.*/WEBUI_SECRET_KEY=$(openssl rand -hex 24)/" \
+            -e 's/^#COMPOSE_PATH_SEPARATOR=/COMPOSE_PATH_SEPARATOR=/' \
+            -e 's/^#COMPOSE_FILE=/COMPOSE_FILE=/' \
+            -e "s/^PIPELINE_DB_PASSWORD=.*/PIPELINE_DB_PASSWORD=$(openssl rand -hex 24)/" \
+            -e "s/^QDRANT_API_KEY=.*/QDRANT_API_KEY=$(openssl rand -hex 24)/" \
+            -e "s/^S3_ACCESS_KEY=.*/S3_ACCESS_KEY=$(openssl rand -hex 12)/" \
+            -e "s/^S3_SECRET_KEY=.*/S3_SECRET_KEY=$(openssl rand -hex 24)/" \
+            .env
+
+      - name: Start storage services
+        run: docker compose up -d --wait --wait-timeout 180 postgres qdrant seaweedfs
+
+      - name: Build the pipeline image
+        run: docker compose build pipeline
+
+      - name: companyai init
+        run: docker compose run --rm pipeline init
+
+      - name: companyai check
+        run: docker compose run --rm pipeline check
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: Integration tests (from the host, through the published ports)
+        working-directory: pipeline
+        run: uv sync --locked && uv run pytest -m integration -v
+
+      - name: Data survives a restart
+        run: |
+          docker compose restart postgres qdrant seaweedfs
+          docker compose up -d --wait --wait-timeout 180 postgres qdrant seaweedfs
+          docker compose run --rm pipeline check | tee check.txt
+          grep -q "bucket 'company-docs' ready" check.txt
+
+      - name: Service logs
+        if: failure()
+        run: docker compose logs --no-color postgres qdrant seaweedfs
+
+      - name: Clean up
+        if: always()
+        run: docker compose down -v

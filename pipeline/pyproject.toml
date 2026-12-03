@@ -1,0 +1,40 @@
+[project]
+name = "companyai"
+version = "0.1.0"
+description = "Document pipeline and RAG services for the company AI assistant"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "boto3>=1.44",
+    "psycopg[binary]>=3.3",
+    "pydantic-settings>=2.16",
+    "qdrant-client>=1.20,<1.21",
+    "typer>=0.29",
+]
+
+[project.scripts]
+companyai = "companyai.cli:app"
+
+[dependency-groups]
+dev = [
+    "moto[server]>=5.2",
+    "pytest>=9.2",
+    "ruff>=0.17",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Integration tests need the running services: make test-integration
+addopts = "-m 'not integration'"
+markers = ["integration: needs Postgres, Qdrant and S3 running (docker compose)"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]

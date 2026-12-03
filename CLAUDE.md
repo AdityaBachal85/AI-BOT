@@ -1,0 +1,62 @@
+# Project context for Claude
+
+Internal AI chatbot for a real-estate company. Everything is free and open source and
+runs on the company's own machines. No cloud AI services; company documents never leave
+the company.
+
+The owner builds this step by step with Claude writing the code. They know Docker,
+Kubernetes, PySpark, Databricks, AWS and ML/DL, and mostly work on **Windows** with
+Docker Desktop. Give Windows commands first (PowerShell), Mac/Linux second.
+
+## Two tracks in one repository
+
+1. **Chat app (working today):** Open WebUI v0.12.3 + Ollama 0.40.8 in `docker-compose.yml`.
+   `setup/setup.py` configures it through its API: assistants (`assistants/*.md`),
+   skills (`skills/*/SKILL.md`), the "Auto" router (`functions/auto.py`) and the
+   document library from `company-docs/`. Guide: `README.md`. Non-technical staff use this.
+2. **Custom pipeline (being built):** `pipeline/`, the `companyai` Python package.
+   It will replace Open WebUI's built-in document search with our own ingestion,
+   Qdrant, PostgreSQL and a RAG API. Plan: `ROADMAP.md`. Guide: `pipeline/README.md`.
+
+**Current phase: Phase 1 built; waiting for the owner to verify it on their PC. Next: Phase 2 (ingestion).** Update this line and the
+checkboxes in `ROADMAP.md` when a phase is finished.
+
+## Pipeline conventions
+
+- Python 3.12+, uv (lock file committed), ruff (line length 110), pytest.
+- Layout: `pipeline/src/companyai/` (`config.py` settings, `stores.py` clients,
+  `checks.py`, `cli.py` typer app). Tests in `pipeline/tests/`.
+- Settings come from environment variables; outside Docker, `config.find_env_file()`
+  also reads the repository-root `.env`. Secrets are `SecretStr` and must never be printed.
+- Services live in `pipeline/compose.yaml`, loaded with the main file through
+  `COMPOSE_FILE` in `.env` (separator `,`). Paths in it are relative to the repo root.
+  Required secrets use `${VAR:?message}`, which is why they live in a separate file:
+  the chat-app-only setup must keep working without them.
+- Publish service ports on `127.0.0.1` only.
+- Pin exact image versions; avoid releases younger than about two weeks.
+  MinIO is not used (no longer distributed as Docker images); S3 storage is SeaweedFS.
+- Every new command gets unit tests. Anything that talks to a real service gets an
+  integration test marked `@pytest.mark.integration`.
+- CI: `.github/workflows/pipeline.yml` lints, runs unit tests, then starts the real
+  containers and runs `init`, `check` and the integration tests.
+
+## Commands
+
+```
+cd pipeline && uv sync                     # dev environment
+cd pipeline && uv run pytest               # unit tests
+cd pipeline && uv run pytest -m integration  # needs services up
+cd pipeline && uv run ruff check . && uv run ruff format --check .
+docker compose up -d                       # with COMPOSE_FILE set in .env
+docker compose run --rm pipeline check
+```
+
+`make help` lists the same shortcuts (Mac, Linux, WSL).
+
+## Rules
+
+- Never commit `.env` or anything in `company-docs/` (both are git-ignored).
+- Keep the chat-app track working: changes to `docker-compose.yml` must not require the
+  pipeline secrets.
+- Ask before deleting Docker volumes; they hold the company's data.
+- Do not copy Anthropic's Claude skills into `skills/` (licence); write original ones.

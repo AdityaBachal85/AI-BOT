@@ -10,3 +10,8 @@ company-docs/*
 Thumbs.db
 ~$*
 __pycache__/
+
+# Python tooling
+.venv/
+.pytest_cache/
+.ruff_cache/
