@@ -13,6 +13,7 @@ from companyai.answer import (
     NOT_FOUND,
     NOT_FOUND_REPLY,
     OllamaChat,
+    Timing,
     answer,
     check_facts,
     citations,
@@ -157,7 +158,25 @@ def test_ollama_chat_sends_strict_settings():
     assert str(requests[0].url) == "http://x:11434/api/chat"
     assert body["options"] == {"temperature": 0, "num_ctx": 8192}
     assert body["stream"] is False
+    assert body["keep_alive"] == "30m"
     assert [m["role"] for m in body["messages"]] == ["system", "user"]
+    assert chat.last_timing.thinking_chars == len("hmm")
+
+
+def test_timing_from_ollama():
+    timing = Timing.from_ollama(
+        {
+            "message": {"content": "Answer [1]", "thinking": "Let me look at excerpt 1."},
+            "total_duration": 30_000_000_000,
+            "load_duration": 1_000_000_000,
+            "prompt_eval_count": 2900,
+            "prompt_eval_duration": 20_000_000_000,
+            "eval_count": 80,
+            "eval_duration": 9_000_000_000,
+        }
+    )
+    assert timing == Timing(30.0, 1.0, 20.0, 2900, 9.0, 80, len("Let me look at excerpt 1."))
+    assert Timing.from_ollama({"message": {"content": "x"}}) == Timing()
 
 
 def test_ollama_chat_check():

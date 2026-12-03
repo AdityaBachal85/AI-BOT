@@ -83,6 +83,7 @@ class OllamaChat:
         self.name = model
         self.context_length = context_length
         self.client = httpx.Client(timeout=timeout, trust_env=False, transport=transport)
+        self.last_timing: Timing | None = None
 
     def check(self) -> None:
         try:
@@ -101,13 +102,49 @@ class OllamaChat:
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "stream": False,
             "options": {"temperature": 0, "num_ctx": self.context_length},
+            # Keep the model in memory between questions (Ollama's default is 5 minutes);
+            # loading it again takes several seconds.
+            "keep_alive": "30m",
         }
         try:
             response = self.client.post(f"{self.url}/api/chat", json=body)
             response.raise_for_status()
         except httpx.HTTPError as error:
             raise OllamaError(f"Ollama chat failed: {error}") from error
-        return strip_thinking(response.json()["message"]["content"])
+        data = response.json()
+        self.last_timing = Timing.from_ollama(data)
+        return strip_thinking(data["message"]["content"])
+
+
+@dataclass(frozen=True)
+class Timing:
+    """Where the model's time went, from the numbers Ollama returns (nanoseconds)."""
+
+    total: float = 0.0
+    loading: float = 0.0
+    reading: float = 0.0  # reading the prompt: instructions, passages, question
+    read_tokens: int = 0
+    writing: float = 0.0  # writing the reply, including any hidden thinking
+    written_tokens: int = 0
+    thinking_chars: int = 0  # length of hidden reasoning, if the model did any
+
+    @classmethod
+    def from_ollama(cls, data: dict) -> Timing:
+        def seconds(key: str) -> float:
+            return (data.get(key) or 0) / 1e9
+
+        message = data.get("message") or {}
+        thinking = message.get("thinking") or ""
+        thinking += "".join(re.findall(r"<think>(.*?)</think>", message.get("content") or "", flags=re.S))
+        return cls(
+            seconds("total_duration"),
+            seconds("load_duration"),
+            seconds("prompt_eval_duration"),
+            data.get("prompt_eval_count") or 0,
+            seconds("eval_duration"),
+            data.get("eval_count") or 0,
+            len(thinking),
+        )
 
 
 def strip_thinking(text: str) -> str:

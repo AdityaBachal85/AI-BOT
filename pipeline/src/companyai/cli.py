@@ -172,6 +172,28 @@ def ask(
     finally:
         index.close()
     print_answer(result, show_passages)
+    print_timing(result, chat)
+
+
+def print_timing(result: Answer, chat: OllamaChat) -> None:
+    timing = getattr(chat, "last_timing", None)
+    if timing is None:  # refused before asking the model
+        return
+
+    def rate(tokens: int, seconds: float) -> str:
+        return f"{tokens} tokens, {tokens / seconds:.0f} per second" if seconds else f"{tokens} tokens"
+
+    typer.echo("Where the time went:")
+    typer.echo(f"  search and the rest:   {max(0.0, result.seconds - timing.total):5.1f} s")
+    typer.echo(f"  loading the model:     {timing.loading:5.1f} s   (only slow if it wasn't loaded yet)")
+    typer.echo(
+        f"  reading the passages:  {timing.reading:5.1f} s   ({rate(timing.read_tokens, timing.reading)})"
+    )
+    typer.echo(
+        f"  writing the answer:    {timing.writing:5.1f} s   ({rate(timing.written_tokens, timing.writing)})"
+    )
+    if timing.thinking_chars:
+        typer.echo(f"  of which hidden thinking: {timing.thinking_chars} characters")
 
 
 def print_answer(result: Answer, show_passages: bool = False) -> None:

@@ -4,6 +4,7 @@ import pytest
 from typer.testing import CliRunner
 
 from companyai import __version__, cli, parsing
+from companyai.answer import Timing
 from companyai.config import Settings
 from companyai.embedding import OllamaError
 from companyai.parsing import HEADING, TEXT, Block
@@ -120,6 +121,9 @@ def test_status(workspace):
 
 class FakeChat:
     name = "fake-chat"
+    last_timing = Timing(
+        total=20.0, loading=0.5, reading=15.0, read_tokens=3000, writing=4.5, written_tokens=45
+    )
 
     def complete(self, system: str, user: str) -> str:
         if "licence fee" in user.split("Question:")[-1]:
@@ -142,6 +146,9 @@ def test_ask_answers_with_sources(with_chat):
     assert "The licence fee is ₹1,85,000 per month [1]." in result.output
     assert "Sources:\n  [1] Tower A lease.pdf, page 1" in result.output
     assert "Passages given to the model:" in result.output
+    assert "reading the passages:   15.0 s   (3000 tokens, 200 per second)" in result.output
+    assert "writing the answer:      4.5 s   (45 tokens, 10 per second)" in result.output
+    assert "hidden thinking" not in result.output
 
 
 def test_ask_refusal_explains_why(with_chat):
