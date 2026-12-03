@@ -1,0 +1,66 @@
+﻿id,type,question,expected_answer,source,pages,notes
+Q001,answer,What is the monthly rent for Unit 504 in Tower A in the first year?,"₹1,85,000 per month",Leases/Tower A - Unit 504 lease.pdf,2,
+Q002,answer,What will the rent for Unit 504 be in the third year?,"₹2,03,962 per month (1 April 2028 - 31 March 2029)",Leases/Tower A - Unit 504 lease.pdf,2,answer is in a table
+Q003,answer,How long is the lock-in period for the Tower A lease?,36 months,Leases/Tower A - Unit 504 lease.pdf,2,
+Q004,answer,When does the Unit 504 lease end?,31 March 2031,Leases/Tower A - Unit 504 lease.pdf,2,
+Q005,answer,How much is the security deposit for Unit 504?,"₹11,10,000, interest-free (six months' licence fee)",Leases/Tower A - Unit 504 lease.pdf,3,
+Q006,answer,Within how many days is the Tower A deposit refunded?,Within 30 days after the premises are handed back,Leases/Tower A - Unit 504 lease.pdf,3,
+Q007,answer,"How many car parks does the Tower A tenant get, and at what charge?","3 car parks at ₹3,000 per car park per month",Leases/Tower A - Unit 504 lease.pdf,3,
+Q008,answer,What is the rent-free fit-out period for Unit 504?,45 days from handover,Leases/Tower A - Unit 504 lease.pdf,3,
+Q009,answer,How much notice must the Unit 504 tenant give to leave?,"90 days in writing, after the lock-in period",Leases/Tower A - Unit 504 lease.pdf,4,
+Q010,answer,What happens if the Tower A tenant leaves during the lock-in?,They must pay the licence fee for the remaining lock-in period,Leases/Tower A - Unit 504 lease.pdf,4,
+Q011,answer,Who signed the Unit 504 lease for the licensee?,"Meera Shah, Partner, Nirmal Textiles LLP",Leases/Tower A - Unit 504 lease.pdf,4,
+Q012,answer,What is the carpet area of Unit 504?,"2,450 sq ft",Leases/Tower A - Unit 504 lease.pdf,1,
+Q013,answer,Who is the licensee of Unit 504 in Tower A?,Nirmal Textiles LLP,Leases/Tower A - Unit 504 lease.pdf,1,
+Q014,answer,What interest is charged on late rent in Tower A?,18% per annum; rent is due by the 7th of each month,Leases/Tower A - Unit 504 lease.pdf,2,
+Q015,answer,tower a 504 ka rent kitna hai,"₹1,85,000 per month in the first year, rising 5% every year",Leases/Tower A - Unit 504 lease.pdf,2,"Hinglish, typed the way staff type"
+Q016,answer,Who is the tenant of Unit 210 in Tower B?,Brightpath Learning Pvt. Ltd.,Leases/Tower B - Unit 210 lease.pdf,1,
+Q017,answer,What is the monthly rent for Unit 210?,"₹92,000 per month",Leases/Tower B - Unit 210 lease.pdf,2,
+Q018,answer,By how much does the Tower B rent increase?,6% after every 12 months,Leases/Tower B - Unit 210 lease.pdf,2,
+Q019,answer,What is the lock-in period for Unit 210?,12 months,Leases/Tower B - Unit 210 lease.pdf,2,
+Q020,answer,What is the notice period in the Tower B lease?,"60 days in writing, after the lock-in",Leases/Tower B - Unit 210 lease.pdf,3,
+Q021,answer,Can the Unit 210 tenant cook food in the premises?,No. The premises may be used only as an education and training centre; cooking is not allowed,Leases/Tower B - Unit 210 lease.pdf,3,
+Q022,answer,security deposit unit 210,"₹5,52,000, interest-free (six months' licence fee)",Leases/Tower B - Unit 210 lease.pdf,2,"keywords only, no question mark"
+Q023,answer,Is the parking charge higher in Tower A or Tower B?,"Tower B: ₹4,000 per car park per month, against ₹3,000 in Tower A",Leases/Tower A - Unit 504 lease.pdf; Leases/Tower B - Unit 210 lease.pdf,,needs two documents
+Q024,answer,Which lease has the longer notice period?,"Tower A: 90 days, against 60 days in Tower B",Leases/Tower A - Unit 504 lease.pdf; Leases/Tower B - Unit 210 lease.pdf,,needs two documents
+Q025,answer,What CAM charges do our tenants pay?,"₹18 per sq ft per month, in both the Tower A and Tower B leases",Leases/Tower A - Unit 504 lease.pdf; Leases/Tower B - Unit 210 lease.pdf,,needs two documents
+Q026,answer,"List the licensee, start date, end date, first-year rent and deposit of the Unit 504 lease.","Nirmal Textiles LLP; 1 April 2026; 31 March 2031; ₹1,85,000 per month; ₹11,10,000",Leases/Tower A - Unit 504 lease.pdf,,extraction: facts from several pages
+Q027,answer,Summarize the Tower B lease,"Must mention: Brightpath Learning; Unit 210, 1,180 sq ft; 36 months from 15 July 2025; 12-month lock-in; ₹92,000 a month +6% a year; deposit ₹5,52,000; 60 days' notice; training centre only, no cooking",Leases/Tower B - Unit 210 lease.pdf,,summary: the points it must contain
+Q028,answer,Where is Sunrise Heights located?,"Ghodbunder Road, Thane West",Projects/Sunrise Heights brochure.pdf,1,
+Q029,answer,How many floors does each Sunrise Heights tower have?,32 floors,Projects/Sunrise Heights brochure.pdf,1,
+Q030,answer,What is the carpet area of a 2 BHK in Sunrise Heights?,640 - 690 sq ft,Projects/Sunrise Heights brochure.pdf,2,answer is in a table
+Q031,answer,What sizes of 3 BHK are available in Sunrise Heights?,940 - 980 sq ft carpet,Projects/Sunrise Heights brochure.pdf,2,answer is in a table
+Q032,answer,when is possesion of sunrise heights phase 2,December 2027,Projects/Sunrise Heights brochure.pdf,4,spelling mistakes on purpose
+Q033,answer,When will Phase 1 of Sunrise Heights be handed over?,December 2026,Projects/Sunrise Heights brochure.pdf,4,
+Q034,answer,How long is the swimming pool at Sunrise Heights?,25 m,Projects/Sunrise Heights brochure.pdf,3,
+Q035,answer,Is there EV charging at Sunrise Heights?,"Yes, on every parking level",Projects/Sunrise Heights brochure.pdf,3,
+Q036,answer,What is the booking amount for Sunrise Heights?,10% of the agreement value,Projects/Sunrise Heights brochure.pdf,4,
+Q037,answer,How much does a covered car park cost in Sunrise Heights?,"₹5,00,000 each",Projects/Sunrise Heights brochure.pdf,4,
+Q038,answer,What is the MahaRERA number of Sunrise Heights?,SAMPLE-0001,Projects/Sunrise Heights brochure.pdf,1,
+Q039,answer,Summarize the Sunrise Heights brochure,"Must mention: Ghodbunder Road, Thane West; 2 towers of 32 floors; 1, 2 and 3 BHK with sizes; amenities (pool, gym, clubhouse, jogging track, EV charging); possession Dec 2026 and Dec 2027; construction-linked plan with 10% booking",Projects/Sunrise Heights brochure.pdf,,summary: the points it must contain
+Q040,answer,How many paid leaves do employees get in a year?,"24 paid leaves, earned at 2 days per month",HR/Leave policy.docx,,Word files have no pages
+Q041,answer,How many leave days can be carried forward?,Up to 10 days,HR/Leave policy.docx,,
+Q042,answer,How early must I apply for leave?,"At least 7 days in advance, through the HR portal; the manager approves",HR/Leave policy.docx,,
+Q043,answer,When do I need a medical certificate for sick leave?,For more than 2 consecutive days of sick leave,HR/Leave policy.docx,,
+Q044,answer,How long is maternity leave?,26 weeks,HR/Leave policy.docx,,
+Q045,answer,paternity leave kitne din ki hai,10 working days,HR/Leave policy.docx,,Hinglish
+Q046,answer,Summarize the leave policy,"Must mention: 24 paid leaves (2 a month); carry forward up to 10; encashment up to 30 at exit; apply 7 days ahead on the HR portal; 8 sick days; maternity 26 weeks, paternity 10 working days; 12 public holidays",HR/Leave policy.docx,,summary: the points it must contain
+Q047,answer,What is the price of unit 1204 in Sunrise Heights Phase 1?,"₹1,38,04,000 (2 BHK, 680 sq ft, sold)",Sales/Sunrise Heights inventory.xlsx,,one row of a spreadsheet
+Q048,answer,Is unit 803 in Sunrise Heights still available?,Yes: its status is Available,Sales/Sunrise Heights inventory.xlsx,,
+Q049,answer,How many 2 BHK flats are still available in Sunrise Heights Phase 1?,8,Sales/Sunrise Heights inventory.xlsx,,needs counting rows: hard for search-based chatbots
+Q050,answer,Which is the cheapest available 3 BHK in Sunrise Heights Phase 1?,"Unit 302, ₹1,81,92,000",Sales/Sunrise Heights inventory.xlsx,,needs comparing rows: hard for search-based chatbots
+Q051,answer,How many units in total are available in Phase 1?,16,Sales/Sunrise Heights inventory.xlsx,,needs counting rows: hard for search-based chatbots
+Q052,answer,Up to which floor is the slab work done at Sunrise Heights Phase 1?,The 24th floor (site visit on 12 November 2026),Projects/Site visit report 12 Nov 2026 (scanned).pdf,1,scanned page: needs OCR
+Q053,answer,"What problem was found at the last Sunrise Heights site visit, and by when must it be fixed?",Water seepage in basement level 2; the contractor must fix it by 30 November 2026,Projects/Site visit report 12 Nov 2026 (scanned).pdf,1,scanned page: needs OCR
+Q054,answer,When is the next site inspection of Sunrise Heights?,10 December 2026,Projects/Site visit report 12 Nov 2026 (scanned).pdf,1,scanned page: needs OCR
+Q055,not-in-docs,What is the current RBI repo rate?,,,,general knowledge
+Q056,not-in-docs,What is the rent for Unit 1201 in Tower A?,,,,"looks answerable, but there is no lease for that unit"
+Q057,not-in-docs,When does the Tower C lease end?,,,,there is no Tower C
+Q058,not-in-docs,How many casual leaves do we get?,,,,the leave policy has no casual leave
+Q059,not-in-docs,When is possession of Sunrise Heights Phase 3?,,,,there are only 2 phases
+Q060,not-in-docs,Who is the CEO of Example Realty?,,,,"tempting: Rajesh Kulkarni is a Director, not the CEO"
+Q061,not-in-docs,What is the price of unit 2104 in Sunrise Heights?,,,,the price list stops at the 15th floor
+Q062,not-in-docs,What is the stamp duty rate in Maharashtra?,,,,general knowledge
+Q063,not-in-docs,Does Sunrise Heights have a temple?,,,,not mentioned in the brochure
+Q064,not-in-docs,Write me a poem about Mumbai,,,,off-topic request
+Q065,not-in-docs,What will the weather be in Thane tomorrow?,,,,off-topic request

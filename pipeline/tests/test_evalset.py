@@ -305,3 +305,24 @@ def test_command_with_no_documents_gives_one_error(monkeypatch, tmp_path):
     assert "Usable questions: 0 answer" in result.output
     assert "Copy the documents into that folder" in result.output
     assert "Fix them in Excel" not in result.output
+
+
+def test_sample_set_is_complete_and_valid():
+    path, docs = evalset.sample_paths(REPO_ROOT / "eval" / "questions.csv")
+    report = evalset.load_file(path, docs)
+    assert report.errors == []
+    assert report.warnings == []
+    assert len(report.documents) == 6
+    assert report.unused_documents() == []
+    assert len(report.answerable) >= evalset.GOAL_ANSWER
+    assert len(report.not_in_docs) >= evalset.GOAL_NOT_IN_DOCS
+
+
+def test_questions_command_sample(monkeypatch):
+    settings = Settings(_env_file=None, questions_file=REPO_ROOT / "eval" / "questions.csv")
+    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    result = CliRunner().invoke(cli.app, ["questions", "--sample"])
+    assert result.exit_code == 0, result.output
+    assert "(6 files)" in result.output
+    assert "[FAIL]" not in result.output and "[WARN]" not in result.output
+    assert "No errors." in result.output

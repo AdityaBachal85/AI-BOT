@@ -284,6 +284,13 @@ def load(text: str, documents: Sequence[str]) -> Report:
     return report
 
 
+def sample_paths(questions_file: Path) -> tuple[Path, Path]:
+    """The practice set next to the real test set: eval/sample/questions.csv and
+    eval/sample/company-docs/ (made-up documents, safe to publish)."""
+    folder = questions_file.parent / "sample"
+    return folder / "questions.csv", folder / "company-docs"
+
+
 def load_file(path: Path, docs_dir: Path) -> Report:
     documents = list_documents(docs_dir)
     try:

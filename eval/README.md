@@ -7,6 +7,22 @@ can't tell whether a change made the chatbot better or worse.
 The file quotes company documents, so it stays on your PC: it is not uploaded to GitHub,
 like `company-docs/`. Keep a backup next to your documents.
 
+## Practice set
+
+`eval/sample/` is a complete, made-up example: six documents in `eval/sample/company-docs/`
+(two leases, a project brochure, a leave policy, a price list in Excel and a scanned site
+report) and 65 questions about them in `eval/sample/questions.csv`. Everything in it is
+fictional and marked SAMPLE, so it is safe on GitHub. Open the documents and the questions
+side by side to see what good questions look like; the chatbot is also tested on it.
+
+```powershell
+cd $HOME\Documents\AI-BOT\pipeline
+uv run companyai questions --sample
+```
+
+Don't copy these files into your own `company-docs` or `eval\questions.csv`: they are
+about made-up companies and would mix with your real documents.
+
 ## 1. Create the file
 
 In the repository folder:

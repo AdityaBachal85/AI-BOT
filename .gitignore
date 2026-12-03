@@ -21,3 +21,4 @@ data/
 eval/*
 !eval/README.md
 !eval/questions.example.csv
+!eval/sample/

@@ -37,10 +37,16 @@ def init() -> None:
 
 
 @app.command()
-def questions() -> None:
+def questions(
+    sample: bool = typer.Option(
+        False, "--sample", help="Use the practice set in eval/sample/ (made-up documents and questions)."
+    ),
+) -> None:
     """Check the test set (eval/questions.csv) against the documents in company-docs."""
     settings = get_settings()
     path, docs_dir = settings.questions_file, settings.docs_dir
+    if sample:
+        path, docs_dir = evalset.sample_paths(settings.questions_file)
     if not path.is_file():
         typer.echo(f"[FAIL] {path} not found.")
         typer.echo("Create it from the example (in the repository folder):")
