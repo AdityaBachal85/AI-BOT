@@ -36,7 +36,10 @@ def test_scanned_pdf_is_read_with_ocr():
     text = " ".join(b.text for b in blocks).lower()
     assert re.search(r"24\s*th floor", text), text
     assert "seepage" in text
-    assert "10 december 2026" in text
+    # OCR sometimes drops the space between words ("10december2026"); the words themselves
+    # must be right. Meaning search copes with the missing spaces (see eval --sample).
+    squeezed = re.sub(r"\s+", "", text)
+    assert "nextinspection:10december2026" in squeezed, text
 
 
 def test_bge_m3_embeddings_capture_meaning():

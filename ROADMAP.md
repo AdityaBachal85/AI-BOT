@@ -10,7 +10,7 @@ built, and is replaced by it at step 5. How to run things: [pipeline/README.md](
 ## Design
 
 ```
-Documents ─► Read (Docling) ─► Split by heading ─► Index (PostgreSQL + pgvector)
+Documents ─► Read (Docling) ─► Split by heading ─► Index (SQLite file)
 Question  ─► Search (meaning + keyword) ─► Re-rank ─► Gate ─► Answer with [file, page]
 ```
 
@@ -18,8 +18,8 @@ Question  ─► Search (meaning + keyword) ─► Re-rank ─► Gate ─► An
 |---|---|
 | Reading documents | Docling: PDF, Word, PowerPoint, Excel, scans (OCR), tables kept |
 | Search | bge-m3 embeddings (multilingual) + PostgreSQL full-text keyword search, combined |
-| Re-ranking | bge-reranker-v2-m3: best 5 of the top 30 |
-| Database | PostgreSQL + pgvector only: text, index, users, permissions, logs |
+| Re-ranking | bge-reranker-v2-m3: best 5 of the top 30, added when real documents need it |
+| Index | One SQLite file (built into Python): passages, keyword index, embeddings. No server |
 | Model | Ollama (gemma4 / qwen3.5) on the laptop; vLLM on a GPU server later |
 | Chat screen | Chainlit: login, chat, sources shown |
 
@@ -29,9 +29,10 @@ citation must point at a supplied excerpt; (4) excerpts shown with each answer.
 
 ## Done before: project skeleton
 - [x] `pipeline/` Python project (uv, ruff, pytest) with the `companyai` command
-- [x] PostgreSQL 18 + pgvector in `pipeline/compose.yaml` (also Qdrant and SeaweedFS, removed in step 2)
-- [x] Settings from `.env`, secrets never printed; `companyai init`, `companyai check`
-- [x] Unit and integration tests in GitHub Actions against real containers
+- [x] Settings from `.env`
+- [x] Unit and integration tests in GitHub Actions
+- (PostgreSQL, Qdrant and SeaweedFS containers were set up here and removed in step 2:
+  Docker was unreliable on the laptop, and one SQLite file does the job without a server.)
 
 ## Step 1. Test set
 - [x] File format, example and guide: [eval/README.md](eval/README.md)
@@ -43,14 +44,17 @@ citation must point at a supplied excerpt; (4) excerpts shown with each answer.
 Done when: `companyai questions` shows no `[FAIL]` and no `[WARN]` lines.
 
 ## Step 2. Read and search
-- [ ] Remove Qdrant and SeaweedFS; PostgreSQL + pgvector holds everything
-- [ ] Docling parsing with OCR and tables; split by heading (~600 words) with file and page kept
-- [ ] bge-m3 embeddings through Ollama, plus keyword search, combined
-- [ ] Re-ranker
-- [ ] Re-runs skip unchanged files (content fingerprint); deleted files are removed
-- [ ] `companyai ingest`, `companyai search "question"`, `companyai eval`
+- [x] No servers: one SQLite file holds passages, keyword index (FTS5) and embeddings
+- [x] Docling parsing with OCR (RapidOCR, English) and tables; ~350-word passages with file, headings and pages
+- [x] bge-m3 embeddings through Ollama, plus keyword search, merged (reciprocal rank fusion)
+- [x] Re-runs skip unchanged files (content fingerprint); deleted files are removed
+- [x] `companyai ingest`, `search`, `eval`, `status`; `--sample` for the practice set
+- [x] Practice set: 54/54 found in the top 5, first result right 91% (CI requires 95%)
+- [ ] Run on the laptop with the practice set
+- [ ] Run on the real documents and test set; look at the misses
+- [ ] Re-ranker, only if the real test set needs it (the practice set is too small to tell)
 
-Done when: the correct passage is in the top 5 for at least 90% of the `answer` questions.
+Done when: the correct passage is in the top 5 for at least 90% of the real `answer` questions.
 
 ## Step 3. Answers with citations
 - [ ] Answer gate: threshold tuned on the test set

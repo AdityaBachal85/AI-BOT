@@ -84,7 +84,7 @@ jobs:
       - name: Measure search on the practice questions
         if: success() || failure()  # also when an integration test failed
         working-directory: pipeline
-        run: uv run companyai eval --sample
+        run: uv run companyai eval --sample --min-hit-rate 0.95
 
       - name: Ollama logs
         if: failure()
