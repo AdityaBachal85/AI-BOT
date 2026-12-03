@@ -25,9 +25,10 @@ the simplest approach that works**. They work on **Windows**. Give Windows comma
    Chainlit chat screen. It replaces the Open WebUI app at step 5. Plan: `ROADMAP.md`.
    Guide: `pipeline/README.md`. Test set: `eval/` (`companyai questions`).
 
-**Current focus: the document chatbot, ROADMAP.md step 2 (read and search), built and
-measured on the practice set; the owner runs it on the laptop. The owner is still
-collecting real documents and writing `eval/questions.csv`.** The Open WebUI chat app stays working as the fallback. Update this line and the
+**Current focus: the document chatbot. Step 2 (read and search) works on the owner's
+laptop with the practice set (54/54 in the top 5). Next: step 3 (answers with citations),
+built on the practice set; the owner is still collecting real documents and writing
+`eval/questions.csv`.** The Open WebUI chat app stays working as the fallback. Update this line and the
 checkboxes in `ROADMAP.md` when a step is finished.
 
 ## Pipeline conventions

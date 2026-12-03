@@ -50,7 +50,7 @@ Done when: `companyai questions` shows no `[FAIL]` and no `[WARN]` lines.
 - [x] Re-runs skip unchanged files (content fingerprint); deleted files are removed
 - [x] `companyai ingest`, `search`, `eval`, `status`; `--sample` for the practice set
 - [x] Practice set: 54/54 found in the top 5, first result right 91% (CI requires 95%)
-- [ ] Run on the laptop with the practice set
+- [x] Run on the laptop with the practice set: same result (54/54, first result right 91%)
 - [ ] Run on the real documents and test set; look at the misses
 - [ ] Re-ranker, only if the real test set needs it (the practice set is too small to tell)
 
