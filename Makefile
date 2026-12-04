@@ -3,9 +3,11 @@
 
 UV := cd pipeline && uv run
 
-.PHONY: help questions ingest search ask eval eval-answers status test test-integration lint format
+.PHONY: help serve summaries questions ingest search ask eval eval-answers status test test-integration lint format
 
 help:
+	@echo "make serve            the chat screen at http://127.0.0.1:8000"
+	@echo "make summaries        make the missing document summaries ahead of time"
 	@echo "make questions        check the test set (eval/questions.csv)"
 	@echo "make ingest           read new and changed documents into the index"
 	@echo "make search q=\"...\"   show the passages found for a question"
@@ -27,6 +29,12 @@ ingest:
 
 search:
 	$(UV) companyai search "$(q)" $(s)
+
+serve:
+	$(UV) companyai serve $(s)
+
+summaries:
+	$(UV) companyai summarize --all $(s)
 
 ask:
 	$(UV) companyai ask "$(q)" $(s)

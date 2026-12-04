@@ -15,12 +15,14 @@ from companyai.answer import (
     OllamaChat,
     Timing,
     answer,
+    answer_stream,
     check_facts,
     citations,
     is_not_found,
     location,
     strip_thinking,
     user_prompt,
+    visible,
 )
 from companyai.chunking import Chunk
 from companyai.embedding import OllamaError
@@ -222,3 +224,106 @@ def test_check_facts_summary_points():
     partial = check_facts(expected, "- 24 paid leaves, 2 per month [1]")
     assert (partial.found, partial.ok) == (1, False)
     assert partial.missing == ["carry forward up to 10", "maternity 26 weeks"]
+
+
+# ---------------------------------------------------------------- streaming, for the chat screen
+
+
+@pytest.mark.parametrize(
+    ("raw", "shown"),
+    [
+        ("", ""),
+        ("NOT", ""),  # could still become NOT_FOUND: wait
+        ("NOT_FOUND", ""),
+        ("not found.", ""),
+        ("Notice is 90 days [1].", "Notice is 90 days [1]."),
+        ("  The fee", "The fee"),
+        ("<think>the user wants", ""),
+        ("<think>hmm</think>\nThe fee is", "The fee is"),
+    ],
+)
+def test_visible_part_of_a_reply_being_written(raw, shown):
+    assert visible(raw) == shown
+
+
+class StreamingChat(FakeChat):
+    def stream(self, system: str, user: str):
+        self.calls.append((system, user))
+        for word in self.reply.split(" "):
+            yield word + " "
+
+
+def test_answer_stream_yields_passages_text_then_the_checked_answer(index, fake_embedder):
+    chat = StreamingChat("The licence fee is ₹1,85,000 per month [1].")
+    events = list(answer_stream("What is the licence fee?", index, fake_embedder, chat))
+    kinds = [kind for kind, _ in events]
+    assert kinds[0] == "passages" and kinds[-1] == "answer" and set(kinds[1:-1]) == {"text"}
+    assert (
+        "".join(v for k, v in events if k == "text").strip() == "The licence fee is ₹1,85,000 per month [1]."
+    )
+    result = events[-1][1]
+    assert not result.refused and result.cited == (1,)
+
+
+def test_answer_stream_refuses_without_showing_anything(index, fake_embedder):
+    for reply in ("NOT_FOUND", "The rent is ₹2,00,000 [9]."):
+        events = list(answer_stream("What is the rent?", index, fake_embedder, StreamingChat(reply)))
+        result = events[-1][1]
+        assert result.refused and result.text == NOT_FOUND_REPLY
+    shown = [k for k, _ in answer_stream("x", index, fake_embedder, StreamingChat("NOT_FOUND"))]
+    assert "text" not in shown
+
+
+def test_answer_stream_gate_and_one_document(index, fake_embedder):
+    chat = StreamingChat("x [1]")
+    events = list(answer_stream("poem", index, fake_embedder, chat, min_relevance=0.99))
+    assert events[-1][1].reason == LOW_RELEVANCE and chat.calls == []
+    events = list(answer_stream("notice", index, fake_embedder, chat, only="Leases/Tower A lease.pdf"))
+    assert {p.source for p in events[0][1]} == {"Leases/Tower A lease.pdf"}
+    events = list(answer_stream("notice", index, fake_embedder, chat, only="nothing.pdf"))
+    assert events[0][1] == () and events[-1][1].refused
+
+
+def ollama_stream(lines):
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        body = "".join(json.dumps(line) + "\n" for line in lines)
+        return httpx.Response(200, content=body.encode())
+
+    return httpx.MockTransport(handler), requests
+
+
+def test_ollama_chat_streams_pieces_and_keeps_the_timing():
+    transport, requests = ollama_stream(
+        [
+            {"message": {"content": "The fee "}, "done": False},
+            {"message": {"content": "is ₹1,85,000 [1]."}, "done": False},
+            {"message": {"content": ""}, "done": True, "prompt_eval_count": 2900, "eval_count": 9},
+        ]
+    )
+    chat = OllamaChat("http://x", "gemma4:e2b", context_length=8192, transport=transport)
+    assert list(chat.stream("s", "u")) == ["The fee ", "is ₹1,85,000 [1]."]
+    body = json.loads(requests[0].content)
+    assert body["stream"] is True and body["keep_alive"] == "30m"
+    assert body["options"] == {"temperature": 0, "num_ctx": 8192}
+    assert chat.last_timing.read_tokens == 2900
+
+
+def test_ollama_chat_stream_error_and_warm_up():
+    transport, _ = ollama_stream([{"error": "model not found"}])
+    chat = OllamaChat("http://x", "gemma4:e2b", transport=transport)
+    with pytest.raises(OllamaError, match="model not found"):
+        list(chat.stream("s", "u"))
+    transport, requests = ollama_stream([{"done": True}])
+    OllamaChat("http://x", "gemma4:e2b", context_length=4096, transport=transport).warm_up()
+    body = json.loads(requests[0].content)
+    assert body["messages"] == [] and body["options"]["num_ctx"] == 4096 and body["keep_alive"] == "30m"
+
+
+def test_location_of_a_spreadsheet_passage_is_its_sheet():
+    passage = Result(1, "Budgets/MEP Budget.xlsx", "MEP Budget", ("Electrical",), frozenset({3}), "x", 0.1)
+    assert location(passage) == "Budgets/MEP Budget.xlsx, sheet Electrical"
+    passage = Result(1, "MIS.csv", "MIS", (), frozenset({1}), "x", 0.1)
+    assert location(passage) == "MIS.csv"

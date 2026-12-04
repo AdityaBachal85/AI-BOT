@@ -1,4 +1,4 @@
-"""Command line: companyai status | ingest | search | ask | eval | questions | version
+"""Command line: companyai serve | status | ingest | search | ask | summarize | eval | questions | version
 
 Every command takes --sample to work on the practice set in eval/sample/ instead of the
 real documents; it has its own index, so the two never mix.
@@ -148,7 +148,8 @@ def search(
         return
     for rank, result in enumerate(results, start=1):
         place = " > ".join(result.headings)
-        typer.echo(f"\n{rank}. {result.source}{pages_text(result.pages)}" + (f"  ({place})" if place else ""))
+        where = location(result)
+        typer.echo(f"\n{rank}. {where}" + (f"  ({place})" if place and place not in where else ""))
         snippet = textwrap.shorten(" ".join(result.text.split()), 400, placeholder=" ...")
         typer.echo(textwrap.indent(textwrap.fill(snippet, 100), "   "))
 
@@ -386,6 +387,102 @@ def evaluate_answers(
         typer.echo(f"[FAIL] not-in-docs refusals below the required {min_refused:.0%}")
         failed = True
     return failed
+
+
+@app.command()
+def serve(
+    host: str = typer.Option(
+        "127.0.0.1", help="127.0.0.1: this PC only. 0.0.0.0: also other PCs on the office network."
+    ),
+    port: int = typer.Option(8000, help="The port in the address, http://127.0.0.1:PORT"),
+    open_browser: bool = typer.Option(True, "--open/--no-open", help="Open the browser when ready."),
+    sample: bool = SAMPLE,
+) -> None:
+    """Start the chat screen in the browser."""
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    from companyai.web import create_app
+
+    settings = settings_for(sample)
+    if not settings.index_file.is_file() and sample:
+        typer.echo("[FAIL] No practice index yet. Run first:  uv run companyai ingest --sample")
+        raise typer.Exit(1)
+    index = open_index(settings, must_exist=False)
+    embedder, chat = embedder_for(settings), chat_for(settings)
+    shown = "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
+    url = f"http://{shown}:{port}"
+    ok, failed, _chunks = index.counts()
+    typer.echo(
+        f"Documents: {settings.docs_dir}  ({ok} in the index" + (f", {failed} unreadable)" if failed else ")")
+    )
+    typer.echo(f"Chat model: {settings.chat_model}   search model: {settings.embed_model}")
+    typer.echo(f"\nThe chat screen is at  {url}")
+    if host != "127.0.0.1":
+        typer.echo(
+            "Other PCs on the network use this PC's address instead of 127.0.0.1 "
+            "(find it with: ipconfig). There is no login yet: anyone who can reach this PC can use it."
+        )
+    typer.echo("Leave this window open while you use it; Ctrl+C stops it.\n")
+    if open_browser:
+        threading.Timer(1.5, webbrowser.open, [url]).start()
+    try:
+        uvicorn.run(create_app(settings, index, embedder, chat), host=host, port=port, log_level="warning")
+    finally:
+        index.close()
+
+
+@app.command()
+def summarize(
+    document: str = typer.Argument(None, help='File name or path, e.g. "Tower A lease.pdf".'),
+    all_documents: bool = typer.Option(False, "--all", help="Make the missing summaries of all documents."),
+    again: bool = typer.Option(False, "--again", help="Make it again even if one is saved."),
+    sample: bool = SAMPLE,
+) -> None:
+    """Summarize a document (saved for the chat screen). --all makes them in advance."""
+    from companyai.summary import summarize as make_summary
+
+    settings = settings_for(sample)
+    index = open_index(settings)
+    records = {path: r for path, r in index.documents().items() if r.status == "ok"}
+    if all_documents:
+        targets = sorted(records, key=str.lower)
+    elif document:
+        wanted = document.replace("\\", "/").lower()
+        targets = [p for p in records if p.lower() == wanted or p.lower().rsplit("/", 1)[-1] == wanted]
+        if not targets:
+            typer.echo(f"[FAIL] No document called {document!r} in the index. See: uv run companyai status")
+            raise typer.Exit(1)
+    else:
+        typer.echo("Name a document, or use --all.")
+        raise typer.Exit(1)
+    chat = chat_for(settings)
+    try:
+        for number, path in enumerate(targets, start=1):
+            saved = None if again else index.summary(path, chat.name)
+            if saved and all_documents:
+                typer.echo(f"[{number}/{len(targets)}] {path}: saved already")
+                continue
+            typer.echo(f"\n[{number}/{len(targets)}] {path}")
+            if saved:
+                typer.echo(saved)
+                continue
+            started = time.monotonic()
+            title = records[path].title or path
+            for kind, value in make_summary(title, index.document_chunks(path), chat, settings.company_name):
+                if kind == "progress":
+                    typer.echo(f"  reading part {value[0]} of {value[1]} ...")
+                elif kind == "summary":
+                    index.save_summary(path, chat.name, value)
+                    typer.echo(value)
+            typer.echo(f"({time.monotonic() - started:.0f} s, saved)")
+    except OllamaError as error:
+        typer.echo(f"[FAIL] {error}")
+        raise typer.Exit(1) from error
+    finally:
+        index.close()
 
 
 @app.command()

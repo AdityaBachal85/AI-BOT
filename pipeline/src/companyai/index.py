@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+import threading
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -100,6 +101,15 @@ CREATE TABLE IF NOT EXISTS chunks (
 );
 CREATE INDEX IF NOT EXISTS chunks_document ON chunks(document_id);
 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(body, tokenize = 'unicode61 remove_diacritics 2');
+-- Summaries made by the chat model, kept until the document or the model changes.
+CREATE TABLE IF NOT EXISTS summaries (
+    path TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    model TEXT NOT NULL,
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (path, sha256, model)
+);
 """
 
 
@@ -149,7 +159,10 @@ class Index:
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
-        self.db = sqlite3.connect(path)
+        # The chat screen serves several people from worker threads; one lock keeps their
+        # use of the connection one at a time (each use takes milliseconds).
+        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.lock = threading.RLock()
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.execute("PRAGMA journal_mode = WAL")
         self.db.executescript(SCHEMA)
@@ -159,6 +172,7 @@ class Index:
         self.db.commit()
         self._matrix: np.ndarray | None = None
         self._ids: np.ndarray | None = None
+        self._version: int | None = None
 
     def close(self) -> None:
         self.db.close()
@@ -166,8 +180,48 @@ class Index:
     # ------------------------------------------------------------ documents
 
     def documents(self) -> dict[str, DocumentRecord]:
-        rows = self.db.execute("SELECT path, sha256, status, error, title, chunks, pipeline FROM documents")
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT path, sha256, status, error, title, chunks, pipeline FROM documents"
+            ).fetchall()
         return {row[0]: DocumentRecord(*row) for row in rows}
+
+    def document_ids(self) -> dict[str, int]:
+        with self.lock:
+            return dict(self.db.execute("SELECT path, id FROM documents").fetchall())
+
+    def document_path(self, document_id: int) -> str | None:
+        with self.lock:
+            row = self.db.execute("SELECT path FROM documents WHERE id = ?", (document_id,)).fetchone()
+        return row[0] if row else None
+
+    def document_chunks(self, path: str) -> list[tuple[tuple[str, ...], frozenset[int], str]]:
+        """(headings, pages, text) of every chunk of a document, in reading order."""
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT c.headings, c.pages, c.text FROM chunks c JOIN documents d ON d.id = c.document_id "
+                "WHERE d.path = ? ORDER BY c.seq",
+                (path,),
+            ).fetchall()
+        return [(tuple(json.loads(h)), frozenset(json.loads(p)), text) for h, p, text in rows]
+
+    def summary(self, path: str, model: str) -> str | None:
+        with self.lock:
+            row = self.db.execute(
+                "SELECT s.text FROM summaries s JOIN documents d ON d.path = s.path AND d.sha256 = s.sha256 "
+                "WHERE s.path = ? AND s.model = ?",
+                (path, model),
+            ).fetchone()
+        return row[0] if row else None
+
+    def save_summary(self, path: str, model: str, text: str) -> None:
+        with self.lock, self.db:
+            self.db.execute("DELETE FROM summaries WHERE path = ? AND model = ?", (path, model))
+            self.db.execute(
+                "INSERT INTO summaries(path, sha256, model, text, created_at) "
+                "SELECT path, sha256, ?, ?, ? FROM documents WHERE path = ?",
+                (model, text, _now(), path),
+            )
 
     def replace_document(
         self,
@@ -179,7 +233,7 @@ class Index:
         search_texts: list[str],
         embeddings: np.ndarray,
     ) -> None:
-        with self.db:
+        with self.lock, self.db:
             self._delete(path)
             cur = self.db.execute(
                 "INSERT INTO documents(path, sha256, status, title, chunks, pipeline, updated_at) "
@@ -204,7 +258,7 @@ class Index:
         self._matrix = None
 
     def mark_failed(self, path: str, sha256: str, pipeline: str, error: str) -> None:
-        with self.db:
+        with self.lock, self.db:
             self._delete(path)
             self.db.execute(
                 "INSERT INTO documents(path, sha256, status, error, pipeline, updated_at) "
@@ -214,7 +268,7 @@ class Index:
         self._matrix = None
 
     def remove(self, paths: Iterable[str]) -> None:
-        with self.db:
+        with self.lock, self.db:
             for path in paths:
                 self._delete(path)
         self._matrix = None
@@ -229,6 +283,10 @@ class Index:
 
     def counts(self) -> tuple[int, int, int]:
         """(documents indexed, documents failed, chunks)"""
+        with self.lock:
+            return self._counts()
+
+    def _counts(self) -> tuple[int, int, int]:
         ok = self.db.execute("SELECT count(*) FROM documents WHERE status = 'ok'").fetchone()[0]
         failed = self.db.execute("SELECT count(*) FROM documents WHERE status = 'failed'").fetchone()[0]
         chunks = self.db.execute("SELECT count(*) FROM chunks").fetchone()[0]
@@ -237,6 +295,11 @@ class Index:
     # ------------------------------------------------------------ search
 
     def _vectors(self) -> tuple[np.ndarray, np.ndarray]:
+        # data_version changes when another program (an ingest run) changes the file, so a
+        # running chat screen sees new documents without a restart.
+        version = self.db.execute("PRAGMA data_version").fetchone()[0]
+        if version != self._version:
+            self._matrix, self._version = None, version
         if self._matrix is None:
             rows = self.db.execute("SELECT id, embedding FROM chunks ORDER BY id").fetchall()
             self._ids = np.array([row[0] for row in rows], dtype=np.int64)
@@ -269,12 +332,25 @@ class Index:
         )
         return [row[0] for row in rows]
 
-    def search(self, question: str, embedder: Embedder, k: int = 5) -> list[Result]:
+    def search(self, question: str, embedder: Embedder, k: int = 5, only: str | None = None) -> list[Result]:
+        """The k best passages for the question; with `only`, from that one document."""
         query_vector = embedder.embed([question])[0]
-        similarity = self.similarities(query_vector)
-        by_meaning = sorted(similarity, key=lambda i: (-similarity[i], i))[:CANDIDATES]
-        fused = fuse(by_meaning, self.keyword_search(question))[:k]
-        return self.results(fused, similarity)
+        with self.lock:
+            similarity = self.similarities(query_vector)
+            keyword = self.keyword_search(question, limit=CANDIDATES if only is None else 10_000)
+            if only is not None:
+                allowed = {
+                    row[0]
+                    for row in self.db.execute(
+                        "SELECT c.id FROM chunks c JOIN documents d ON d.id = c.document_id WHERE d.path = ?",
+                        (only,),
+                    )
+                }
+                similarity = {i: s for i, s in similarity.items() if i in allowed}
+                keyword = [i for i in keyword if i in allowed][:CANDIDATES]
+            by_meaning = sorted(similarity, key=lambda i: (-similarity[i], i))[:CANDIDATES]
+            fused = fuse(by_meaning, keyword)[:k]
+            return self.results(fused, similarity)
 
     def results(
         self, scored: list[tuple[int, float]], similarity: dict[int, float] | None = None

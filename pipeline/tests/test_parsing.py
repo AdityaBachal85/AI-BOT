@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from conftest import SAMPLE_DOCS
 
-from companyai.parsing import HEADING, TABLE, TEXT, ParseError, parse_document, table_lines
+from companyai.parsing import HEADING, TABLE, TEXT, ParseError, parse_document, table_lines, tidy_number
 
 
 def test_table_lines_use_the_header_row_and_keep_title_rows():
@@ -81,3 +81,97 @@ def test_model_download_warnings_are_silenced(monkeypatch):
     quiet_model_downloads()
     assert os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] == "1"
     assert logging.getLogger("huggingface_hub").level == logging.ERROR
+
+
+@pytest.mark.parametrize(
+    ("cell", "tidy"),
+    [
+        ("612.3456789012345", "612.35"),
+        ("1338.3100000000002", "1338.31"),
+        ("70.44000000000001", "70.44"),
+        ("0.08680000001", "0.0868"),
+        ("12.5", "12.5"),
+        ("12,220,000", "12,220,000"),
+        ("2.000", "2"),
+        ("Unit 1.2345", "Unit 1.2345"),
+    ],
+)
+def test_long_decimals_are_rounded(cell, tidy):
+    assert tidy_number(cell) == tidy
+
+
+def test_header_must_be_words_not_figures_or_a_merged_title():
+    # A row of figures is data, not column names.
+    header, lines = table_lines([["Core Roof", "612.3457", "0%", "NA"], ["Terrace", "1015.5", "0%", "0%"]])
+    assert header == "" and lines[0] == "Core Roof | 612.35 | 0% | NA"
+    # A bill of quantities item: number, description, unit, quantity.
+    header, _ = table_lines([["6.4.1", "Slab waterproofing", "Sqm", "1500.25"], ["a", "50mm", "Nos", "28"]])
+    assert header == ""
+    # A title merged across the row repeats in every cell; the real header is below it.
+    header, lines = table_lines(
+        [
+            ["Detailed cost sheet", "Detailed cost sheet", "Detailed cost sheet"],
+            ["Sr. No", "Description", "Total Cost"],
+            ["1", "Site fencing", "0.2511"],
+        ]
+    )
+    assert header == "Sr. No | Description | Total Cost"
+    assert lines == [
+        "Detailed cost sheet | Detailed cost sheet | Detailed cost sheet",
+        "Sr. No: 1; Description: Site fencing; Total Cost: 0.2511",
+    ]
+
+
+def make_workbook(path, sheets):
+    from openpyxl import Workbook
+
+    book = Workbook()
+    book.remove(book.active)
+    for name, rows in sheets.items():
+        sheet = book.create_sheet(name)
+        for row in rows:
+            sheet.append(row)
+    book.save(path)
+
+
+def test_workbook_sheet_names_become_headings(tmp_path):
+    path = tmp_path / "MEP Budget.xlsx"
+    make_workbook(
+        path,
+        {
+            "Summary": [["Particulars", "Budget in Rs. Cr."], ["Electrical system", 3.2512345678]],
+            "Electrical": [["Item", "Amount"], ["Lightning arrestor", 350000]],
+        },
+    )
+    blocks = parse_document(path)
+    assert [(b.kind, b.text) for b in blocks if b.kind == HEADING] == [
+        (HEADING, "Summary"),
+        (HEADING, "Electrical"),
+    ]
+    tables = [b.text for b in blocks if b.kind == TABLE]
+    assert tables == [
+        "Particulars: Electrical system; Budget in Rs. Cr.: 3.25",
+        "Item: Lightning arrestor; Amount: 350000",
+    ]
+
+
+def test_workbook_with_a_broken_print_area_is_read(tmp_path):
+    import zipfile
+
+    good = tmp_path / "good.xlsx"
+    make_workbook(good, {"Rates": [["Item", "Rate"], ["Vitrified tiles", 55]]})
+    broken = tmp_path / "Electrical budget.xlsx"
+    with zipfile.ZipFile(good) as source, zipfile.ZipFile(broken, "w") as target:
+        for item in source.infolist():
+            data = source.read(item.filename)
+            if item.filename == "xl/workbook.xml":
+                names = (
+                    '<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">#N/A</definedName>'
+                )
+                names += '<definedName name="Old">#REF!</definedName></definedNames>'
+                data = data.decode().replace("</sheets>", "</sheets>" + names).encode()
+            target.writestr(item, data)
+    before = broken.read_bytes()
+    blocks = parse_document(broken)
+    assert any(b.kind == TABLE and "Item: Vitrified tiles; Rate: 55" in b.text for b in blocks)
+    assert broken.read_bytes() == before  # the original is never changed

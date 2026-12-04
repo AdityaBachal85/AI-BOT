@@ -60,7 +60,8 @@ class OllamaEmbedder:
             batch = list(texts[start : start + BATCH])
             try:
                 response = self.client.post(
-                    f"{self.url}/api/embed", json={"model": self.name, "input": batch, "truncate": True}
+                    f"{self.url}/api/embed",
+                    json={"model": self.name, "input": batch, "truncate": True, "keep_alive": "30m"},
                 )
                 response.raise_for_status()
             except httpx.HTTPError as error:

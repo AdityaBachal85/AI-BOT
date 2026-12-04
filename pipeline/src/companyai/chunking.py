@@ -17,8 +17,9 @@ from dataclasses import dataclass
 
 from companyai.parsing import HEADING, TABLE, Block
 
-# Change this when the chunking rules change: every document is then read again.
-VERSION = 1
+# Change this when the reading or chunking rules change: every document is then read again.
+# 2: spreadsheets keep sheet names, better header rows, tidied numbers.
+VERSION = 2
 MIN_WORDS = 120
 TARGET_WORDS = 350
 MAX_WORDS = 500

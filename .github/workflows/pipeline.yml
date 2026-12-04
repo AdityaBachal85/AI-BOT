@@ -87,6 +87,20 @@ jobs:
         working-directory: pipeline
         run: uv run companyai eval --sample --min-hit-rate 0.95
 
+      - name: Chat screen answers and summarizes
+        if: success() || failure()
+        working-directory: pipeline
+        run: |
+          uv run companyai serve --sample --no-open --port 8000 > serve.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8000/api/info > /dev/null && break; sleep 2; done
+          curl -sf http://127.0.0.1:8000/ | grep -q "Ask the company documents"
+          curl -sN -X POST http://127.0.0.1:8000/api/ask -H "Content-Type: application/json" \
+            -d '{"question": "How much notice must the Tower A tenant give?"}' | tee ask.ndjson | tail -1
+          tail -1 ask.ndjson | grep -q '"refused": false'
+          curl -sN -X POST http://127.0.0.1:8000/api/documents/1/summary | tee summary.ndjson | tail -1
+          tail -1 summary.ndjson | grep -q '"type": "summary"'
+          cat serve.log
+
       # On a CPU-only runner each answer takes about a minute, so pushes answer every 4th
       # question (~15 min). Run the workflow by hand (Actions > pipeline > Run workflow)
       # to answer all of them (~1 hour).

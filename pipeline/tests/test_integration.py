@@ -56,3 +56,31 @@ def test_bge_m3_embeddings_capture_meaning():
     assert question.shape == (1024,)
     assert np.isclose(np.linalg.norm(question), 1.0, atol=1e-4)
     assert question @ related > question @ unrelated + 0.1
+
+
+def test_gemma_streams_an_answer_that_cites_its_passage(tmp_path):
+    """The chat screen's path: real search model, real chat model, streamed."""
+    from companyai.answer import OllamaChat, answer_stream
+    from companyai.chunking import Chunk
+    from companyai.index import Index
+
+    settings = Settings()
+    embedder = OllamaEmbedder(settings.ollama_url, settings.embed_model)
+    chat = OllamaChat(settings.ollama_url, settings.chat_model, settings.context_length)
+    chat.check()
+    index = Index(tmp_path / "index.db")
+    chunks = [
+        Chunk("The licensee may end this agreement by giving 90 days' notice in writing.", ("Termination",)),
+        Chunk("The swimming pool is 25 m long and open from 6 am to 10 pm.", ("Amenities",)),
+    ]
+    texts = [c.search_text("Tower A lease") for c in chunks]
+    index.replace_document(
+        "Tower A lease.pdf", "s", "p", "Tower A lease", chunks, texts, embedder.embed(texts)
+    )
+    events = list(answer_stream("How much notice must the tenant give?", index, embedder, chat, k=2))
+    pieces = [value for kind, value in events if kind == "text"]
+    result = events[-1][1]
+    index.close()
+    assert not result.refused, result.raw
+    assert "90" in result.text and result.cited
+    assert len(pieces) > 1  # it arrived in pieces, not all at the end

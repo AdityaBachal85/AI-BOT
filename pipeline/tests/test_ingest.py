@@ -109,3 +109,12 @@ def test_helpers(fake_embedder):
     assert title_of([Block(TEXT, "x"), Block(HEADING, "Agreement")], "a/b.pdf") == "Agreement"
     assert title_of([Block(TEXT, "x")], "a/b c.pdf") == "b c"
     assert pipeline_id(fake_embedder).startswith(f"embed=fake-embed;chunker={chunking.VERSION};docling=")
+
+
+def test_a_spreadsheet_is_titled_by_its_file_name_not_its_first_sheet():
+    from companyai.ingest import title_of
+    from companyai.parsing import HEADING, Block
+
+    blocks = [Block(HEADING, "Work Status"), Block(HEADING, "Cost Sheet")]
+    assert title_of(blocks, "TDD/Sunrise Heights TDD.xlsx") == "Sunrise Heights TDD"
+    assert title_of(blocks, "Leases/Tower A lease.pdf") == "Work Status"

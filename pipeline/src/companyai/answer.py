@@ -14,9 +14,10 @@ The numbers [n] are what the model writes; the app turns them into file and page
 
 from __future__ import annotations
 
+import json
 import re
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -24,9 +25,11 @@ import httpx
 
 from companyai.embedding import Embedder, OllamaError
 from companyai.index import Index, Result
+from companyai.parsing import SPREADSHEET_SUFFIXES
 
 NOT_FOUND = "NOT_FOUND"
 NOT_FOUND_REPLY = "I couldn't find this in the documents."
+KEEP_ALIVE = "30m"
 
 # Why an answer was refused
 LOW_RELEVANCE = "no passage is close enough to the question"
@@ -70,6 +73,12 @@ class Chat(Protocol):
     def complete(self, system: str, user: str) -> str: ...
 
 
+class StreamingChat(Chat, Protocol):
+    def stream(self, system: str, user: str) -> Iterator[str]:
+        """The reply in pieces, as the model writes it."""
+        ...
+
+
 class OllamaChat:
     def __init__(
         self,
@@ -96,24 +105,59 @@ class OllamaChat:
         if self.name not in names and f"{self.name}:latest" not in names:
             raise OllamaError(f"The chat model is not installed. Run:  ollama pull {self.name}")
 
-    def complete(self, system: str, user: str) -> str:
-        body = {
+    def _body(self, messages: list[dict], stream: bool) -> dict:
+        return {
             "model": self.name,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "stream": False,
+            "messages": messages,
+            "stream": stream,
+            # The same num_ctx on every call: a different one makes Ollama reload the model.
             "options": {"temperature": 0, "num_ctx": self.context_length},
             # Keep the model in memory between questions (Ollama's default is 5 minutes);
             # loading it again takes several seconds.
-            "keep_alive": "30m",
+            "keep_alive": KEEP_ALIVE,
         }
+
+    @staticmethod
+    def _messages(system: str, user: str) -> list[dict]:
+        return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+    def complete(self, system: str, user: str) -> str:
         try:
-            response = self.client.post(f"{self.url}/api/chat", json=body)
+            response = self.client.post(
+                f"{self.url}/api/chat", json=self._body(self._messages(system, user), stream=False)
+            )
             response.raise_for_status()
         except httpx.HTTPError as error:
             raise OllamaError(f"Ollama chat failed: {error}") from error
         data = response.json()
         self.last_timing = Timing.from_ollama(data)
         return strip_thinking(data["message"]["content"])
+
+    def stream(self, system: str, user: str) -> Iterator[str]:
+        body = self._body(self._messages(system, user), stream=True)
+        try:
+            with self.client.stream("POST", f"{self.url}/api/chat", json=body) as response:
+                response.raise_for_status()
+                for line in response.iter_lines():
+                    if not line.strip():
+                        continue
+                    data = json.loads(line)
+                    if data.get("error"):
+                        raise OllamaError(f"Ollama chat failed: {data['error']}")
+                    piece = (data.get("message") or {}).get("content") or ""
+                    if piece:
+                        yield piece
+                    if data.get("done"):
+                        self.last_timing = Timing.from_ollama(data)
+        except httpx.HTTPError as error:
+            raise OllamaError(f"Ollama chat failed: {error}") from error
+
+    def warm_up(self) -> None:
+        """Load the model into memory now, so the first question doesn't wait for it."""
+        try:
+            self.client.post(f"{self.url}/api/chat", json=self._body([], stream=False)).raise_for_status()
+        except httpx.HTTPError as error:
+            raise OllamaError(f"Ollama could not load {self.name}: {error}") from error
 
 
 @dataclass(frozen=True)
@@ -153,6 +197,9 @@ def strip_thinking(text: str) -> str:
 
 
 def location(result: Result) -> str:
+    """Where a passage is: "Leases/Tower A lease.pdf, page 2"; in a workbook, its sheet."""
+    if result.source.lower().endswith(SPREADSHEET_SUFFIXES):
+        return f"{result.source}, sheet {result.headings[0]}" if result.headings else result.source
     pages = sorted(result.pages)
     if not pages:
         where = ""
@@ -213,14 +260,75 @@ def answer(
 
     system = SYSTEM_PROMPT.format(company=company, not_found=NOT_FOUND)
     raw = chat.complete(system, user_prompt(question, passages))
-    if is_not_found(raw):
-        return refuse(MODEL_NOT_FOUND, raw)
+    return checked(question, raw, passages, started, log)
+
+
+def checked(
+    question: str,
+    raw: str,
+    passages: tuple[Result, ...],
+    started: float,
+    log: Callable[[str], None] = lambda line: None,
+) -> Answer:
+    """The model's reply if it passes the checks; otherwise the refusal."""
+    raw = strip_thinking(raw)
     cited = citations(raw)
-    if not cited:
-        return refuse(NO_CITATION, raw)
-    if any(n < 1 or n > len(passages) for n in cited):
-        return refuse(BAD_CITATION, raw)
-    return Answer(question, raw, False, "", passages, tuple(cited), raw, time.monotonic() - started)
+    if is_not_found(raw):
+        reason = MODEL_NOT_FOUND
+    elif not cited:
+        reason = NO_CITATION
+    elif any(n < 1 or n > len(passages) for n in cited):
+        reason = BAD_CITATION
+    else:
+        return Answer(question, raw, False, "", passages, tuple(cited), raw, time.monotonic() - started)
+    log(f"refused: {reason}")
+    return Answer(question, NOT_FOUND_REPLY, True, reason, passages, (), raw, time.monotonic() - started)
+
+
+def visible(raw: str) -> str:
+    """What may be shown of a reply that is still being written: no hidden thinking, and
+    nothing while it could still turn out to be NOT_FOUND."""
+    text = re.sub(r"<think>.*?</think>", "", raw, flags=re.S)
+    if "<think>" in text:
+        text = text[: text.index("<think>")]
+    text = text.lstrip()
+    start = text[: len(NOT_FOUND)].upper().replace(" ", "_")
+    if NOT_FOUND.startswith(start) or NOT_FOUND in text.upper().replace(" ", "_"):
+        return ""
+    return text
+
+
+def answer_stream(
+    question: str,
+    index: Index,
+    embedder: Embedder,
+    chat: StreamingChat,
+    company: str = "our company",
+    k: int = 5,
+    min_relevance: float = 0.0,
+    only: str | None = None,
+) -> Iterator[tuple[str, object]]:
+    """Like answer(), but yields events while working, for the chat screen:
+    ("passages", tuple of Result) once search is done, ("text", piece) as the answer is
+    written, and finally ("answer", Answer) after the checks. If the checks refuse the
+    answer, the screen replaces what it has shown with the refusal."""
+    started = time.monotonic()
+    passages = tuple(index.search(question, embedder, k=k, only=only))
+    yield "passages", passages
+    best = max((p.similarity for p in passages), default=0.0)
+    if not passages or best < min_relevance:
+        refusal = Answer(question, NOT_FOUND_REPLY, True, LOW_RELEVANCE, passages)
+        yield "answer", refusal
+        return
+    system = SYSTEM_PROMPT.format(company=company, not_found=NOT_FOUND)
+    raw, shown = "", ""
+    for piece in chat.stream(system, user_prompt(question, passages)):
+        raw += piece
+        now = visible(raw)
+        if now.startswith(shown) and len(now) > len(shown):
+            yield "text", now[len(shown) :]
+            shown = now
+    yield "answer", checked(question, raw, passages, started)
 
 
 # ---------------------------------------------------------------- checking answers in eval

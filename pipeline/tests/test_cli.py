@@ -181,3 +181,39 @@ def test_eval_answers_quick_takes_every_4th_question(with_chat):
     assert result.exit_code == 0, result.output
     assert "Answering 1 questions" in result.output
     assert "correct (automatic check):        1/1 = 100%" in result.output
+
+
+class SummaryChat(FakeChat):
+    def stream(self, system: str, user: str):
+        yield "- A lease of Unit 504 (page 1)"
+
+
+def test_summarize_one_and_all(workspace, monkeypatch):
+    monkeypatch.setattr(cli, "chat_for", lambda s: SummaryChat())
+    runner.invoke(cli.app, ["ingest"])
+    result = runner.invoke(cli.app, ["summarize", "tower a lease.pdf"])
+    assert result.exit_code == 0, result.output
+    assert "- A lease of Unit 504 (page 1)" in result.output and "saved)" in result.output
+    result = runner.invoke(cli.app, ["summarize", "--all"])
+    assert "Tower A lease.pdf: saved already" in result.output
+    assert "[1/2] Leave policy.docx" in result.output
+    result = runner.invoke(cli.app, ["summarize", "nothing.pdf"])
+    assert result.exit_code == 1 and "No document called" in result.output
+
+
+def test_serve_starts_the_chat_screen(workspace, monkeypatch):
+    import uvicorn
+
+    started = {}
+    monkeypatch.setattr(cli, "chat_for", lambda s: SummaryChat())
+    monkeypatch.setattr(
+        uvicorn, "run", lambda app, host, port, log_level: started.update(host=host, port=port)
+    )
+    runner.invoke(cli.app, ["ingest"])
+    result = runner.invoke(cli.app, ["serve", "--no-open", "--port", "8123"])
+    assert result.exit_code == 0, result.output
+    assert started == {"host": "127.0.0.1", "port": 8123}
+    assert "The chat screen is at  http://127.0.0.1:8123" in result.output
+    assert "2 in the index" in result.output
+    result = runner.invoke(cli.app, ["serve", "--no-open", "--host", "0.0.0.0"])
+    assert "There is no login yet" in result.output

@@ -107,3 +107,41 @@ def test_empty_index_search(tmp_path, fake_embedder):
     assert index.search("anything", fake_embedder) == []
     assert index.vector_search(np.ones(3)) == []
     index.close()
+
+
+def test_search_in_one_document(index, fake_embedder):
+    results = index.search("paid leaves per year", fake_embedder, k=5, only="Leases/Tower A lease.pdf")
+    assert results and {r.source for r in results} == {"Leases/Tower A lease.pdf"}
+    assert index.search("leave", fake_embedder, only="Nothing.pdf") == []
+
+
+def test_document_lookups(index):
+    ids = index.document_ids()
+    assert set(ids) == {"Leases/Tower A lease.pdf", "HR/Leave policy.docx"}
+    assert index.document_path(ids["HR/Leave policy.docx"]) == "HR/Leave policy.docx"
+    assert index.document_path(999) is None
+    chunks = index.document_chunks("Leases/Tower A lease.pdf")
+    assert [c[0] for c in chunks] == [("Parties",), ("Licence fee",), ("Termination",)]
+    assert chunks[1][1] == frozenset({2}) and chunks[2][2] == "Notice period: 90 days in writing."
+
+
+def test_summary_is_kept_until_the_document_or_model_changes(index, fake_embedder):
+    path = "Leases/Tower A lease.pdf"
+    assert index.summary(path, "gemma") is None
+    index.save_summary(path, "gemma", "- A lease")
+    assert index.summary(path, "gemma") == "- A lease"
+    assert index.summary(path, "other-model") is None
+    index.save_summary(path, "gemma", "- A lease, again")
+    assert index.summary(path, "gemma") == "- A lease, again"
+    add(index, fake_embedder, path, [Chunk("Changed.", ())], sha="s2")  # the file changed
+    assert index.summary(path, "gemma") is None
+
+
+def test_changes_by_another_program_are_seen_without_reopening(tmp_path, fake_embedder):
+    reader = Index(tmp_path / "index.db")
+    assert reader.search("licence fee", fake_embedder) == []
+    writer = Index(tmp_path / "index.db")  # e.g. `companyai ingest` while the chat screen runs
+    add(writer, fake_embedder, "Lease.pdf", [Chunk("The licence fee is ₹1,85,000.", ())])
+    writer.close()
+    assert [r.source for r in reader.search("licence fee", fake_embedder)] == ["Lease.pdf"]
+    reader.close()

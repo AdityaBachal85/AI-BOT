@@ -68,16 +68,24 @@ Done when: the correct passage is in the top 5 for at least 90% of the real `ans
 Done when: every `not-in-docs` question is refused and at least 90% of answers are correct.
 
 ## Step 4. Summaries and extraction
-- [ ] Summaries made once when a document is added (section by section, then combined) and saved
-- [ ] Clean text of any document, viewable and downloadable
+- [x] Summaries made once (whole document, or part by part then combined) and saved; made on
+  first request or ahead with `companyai summarize --all`
+- [x] Clean text of any document, viewable and downloadable
+- [x] Spreadsheets as the QS platform takes them (sales MIS, budgets, MEP, TDD workbooks): sheet
+  names kept, header rows found, long decimals rounded, broken print areas repaired
 - [ ] Field extraction to a fixed form (e.g. lease: parties, dates, rent, deposit, area, lock-in), export to Excel
 
 Done when: summary questions in the test set contain all their must-have points.
 
 ## Step 5. Chat screen
-- [ ] Chainlit app: login, chat, sources and excerpts shown, summary and extraction buttons
+- [x] Chat screen (`companyai serve`; FastAPI and one plain page, no build step, nothing loaded
+  from the internet): streamed answers, sources that open the file at the page, passages
+  shown, document library with summary, full text, "ask this document only", uploads
+- [x] Thumbs up/down and every question, answer and source logged (SQLite, `chat-log.db`)
+- [x] Models loaded at start and kept loaded; new documents searchable without a restart
+- [ ] Tried on the laptop with the practice set, then with real documents
+- [ ] Login (needed before sharing beyond one PC)
 - [ ] Department permissions applied inside the search
-- [ ] Thumbs up/down and every question, answer and source logged in PostgreSQL
 
 Done when: staff use it instead of the Open WebUI app.
 

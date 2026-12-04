@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBOT Documents</title>
+  <link rel="icon" href="/brand/icon.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <picture>
+        <source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)">
+        <img src="/brand/logo.png" alt="" onerror="this.parentElement.remove()">
+      </picture>
+      <span>Documents</span>
+    </div>
+    <div class="stripe"></div>
+    <button class="new-chat" id="new-chat" type="button">+ New chat</button>
+    <div class="library-head">
+      <span>Library</span><span id="doc-count" class="muted"></span>
+    </div>
+    <div class="library-tools" id="library-tools">
+      <button type="button" id="add-docs">+ Add documents</button>
+      <button type="button" id="update-library" title="Read new and changed files in the documents folder">Update</button>
+      <input type="file" id="file-input" multiple hidden>
+    </div>
+    <div class="library-progress muted" id="library-progress" hidden></div>
+    <input id="doc-filter" class="filter" type="search" placeholder="Find a document" autocomplete="off">
+    <ul id="doc-list" class="doc-list"></ul>
+    <div class="sidebar-foot" id="status"><span class="dot"></span><span id="status-text">Connecting…</span></div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-button menu" id="menu" type="button" aria-label="Show documents">☰</button>
+      <div class="topbar-title">Ask the company documents</div>
+      <span class="badge" id="sample-badge" hidden>Practice documents</span>
+    </header>
+
+    <section class="messages" id="messages" aria-live="polite">
+      <div class="welcome" id="welcome">
+        <h1>What would you like to know?</h1>
+        <p>Answers come <b>only from the company documents</b>, with the file and page they come from.
+          If the documents don't say, the answer is “I couldn't find this in the documents.”</p>
+        <p class="muted">Each question is answered on its own, so name the document, project or unit in it.
+          To summarize a document or see its text, pick it in the library.</p>
+        <div class="examples" id="examples"></div>
+      </div>
+    </section>
+
+    <form class="composer" id="composer">
+      <div class="scope" id="scope" hidden>
+        Asking only <b id="scope-name"></b>
+        <button type="button" id="scope-clear" aria-label="Ask all documents">×</button>
+      </div>
+      <div class="composer-row">
+        <textarea id="question" rows="1" maxlength="2000"
+          placeholder="Ask about leases, policies, projects…" aria-label="Your question"></textarea>
+        <button class="send" id="send" type="submit">Ask</button>
+      </div>
+      <div class="hint muted">Enter to send · Shift+Enter for a new line · runs on company computers only</div>
+    </form>
+  </main>
+
+  <aside class="panel" id="panel" hidden>
+    <header class="panel-head">
+      <div>
+        <div class="muted small" id="panel-folder"></div>
+        <h2 id="panel-title"></h2>
+      </div>
+      <button class="icon-button" id="panel-close" type="button" aria-label="Close">×</button>
+    </header>
+    <div class="panel-actions">
+      <button type="button" id="act-ask">Ask about this document</button>
+      <button type="button" id="act-summary">Summary</button>
+      <button type="button" id="act-text">Full text</button>
+      <a id="act-download" href="#">Download text</a>
+      <a id="act-open" href="#" target="_blank" rel="noopener">Open original</a>
+    </div>
+    <div class="panel-body" id="panel-body"></div>
+  </aside>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

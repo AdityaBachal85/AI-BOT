@@ -13,6 +13,9 @@ dependencies = [
     "numpy>=2.0",
     "pydantic-settings>=2.16",
     "typer>=0.19",
+    # The chat screen: a small web server, no build step and nothing sent outside.
+    "fastapi>=0.163,<0.166",
+    "uvicorn>=0.54,<0.55",
 ]
 
 [project.scripts]
@@ -32,7 +35,7 @@ build-backend = "hatchling.build"
 testpaths = ["tests"]
 # Integration tests download models and need Ollama running: make test-integration
 addopts = "-m 'not integration'"
-markers = ["integration: uses the real Docling models and Ollama (bge-m3)"]
+markers = ["integration: uses the real Docling models and Ollama (bge-m3, gemma4:e2b)"]
 
 [tool.ruff]
 line-length = 110
@@ -40,3 +43,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.uv]
+# Indirect packages held back from releases younger than about two weeks.
+constraint-dependencies = ["opentelemetry-api<1.45.3"]

@@ -19,7 +19,7 @@ from companyai import chunking
 from companyai.documents import list_documents
 from companyai.embedding import Embedder
 from companyai.index import Index
-from companyai.parsing import HEADING, Block, ParseError, parse_document
+from companyai.parsing import HEADING, SPREADSHEET_SUFFIXES, Block, ParseError, parse_document
 
 
 @dataclass
@@ -55,8 +55,12 @@ def document_name(relative_path: str) -> str:
 
 
 def title_of(blocks: list[Block], relative_path: str) -> str:
+    """The first heading; for a spreadsheet the file name, as its headings are sheet names."""
+    name = PurePosixPath(relative_path)
+    if name.suffix.lower() in SPREADSHEET_SUFFIXES:
+        return name.stem
     first_heading = next((b.text for b in blocks if b.kind == HEADING), "")
-    return first_heading or PurePosixPath(relative_path).stem
+    return first_heading or name.stem
 
 
 def ingest(

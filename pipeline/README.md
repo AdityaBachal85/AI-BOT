@@ -4,9 +4,10 @@ The chatbot that answers only from company documents. See [ROADMAP.md](../ROADMA
 for the design and the steps. The Open WebUI chat app in the main [README](../README.md)
 keeps working on its own while this is being built.
 
-So far (steps 1 to 3) it can **read** the documents, **search** them, and **answer**
-questions from them with sources, measured on the test set. The chat screen comes in step 5;
-until then it is used from PowerShell.
+It **reads** the documents, **searches** them, **answers** questions from them with sources,
+and **summarizes** them, in a chat screen in the browser (or from PowerShell). It reads what
+the QS platform takes (Excel workbooks and CSV: sales MIS, budgets, MEP budgets, TDD
+sheets) and the usual office files: PDF (also scanned), Word and PowerPoint.
 
 Everything runs on your PC: no Docker, no database server, no internet after the first
 downloads. The search index is one file, `data\companyai\index.db`.
@@ -50,6 +51,41 @@ If `uv` is not found: `powershell -ExecutionPolicy Bypass -c "irm https://astral
 then close and reopen PowerShell.
 
 Mac / Linux: the same commands (`cd ~/AI-BOT/pipeline`).
+
+## The chat screen
+
+```powershell
+cd $HOME\Documents\AI-BOT\pipeline
+uv run companyai serve --sample     # the practice documents
+uv run companyai serve              # your documents (company-docs)
+```
+
+The browser opens at http://127.0.0.1:8000. Leave the PowerShell window open while you use
+it; Ctrl+C stops it.
+
+- **Ask** in the box at the bottom. The answer appears word by word, with numbered sources;
+  click a number or a source to open the file (PDFs open at the page). "Passages read" shows
+  what the model was given. 👍/👎 are saved with every question in `data\companyai\chat-log.db`.
+- **The library** on the left lists every document. Click one to:
+  - **Summary**: made once (from under a minute to several minutes on a laptop) and saved,
+    so it opens at once afterwards. `uv run companyai summarize --all` makes them all ahead.
+  - **Full text** and **Download text**: the text as the chatbot read it, tables as rows.
+  - **Ask about this document**: questions then search only that document.
+  - **Open original**.
+- **Add documents** (or drop files on the page): Excel (.xlsx, .xlsm, .xls), CSV, PDF, Word,
+  PowerPoint, text and images. They are saved in `company-docs\Uploaded` and read in the
+  background; the chat keeps working meanwhile. **Update** reads files you copied into
+  `company-docs` yourself. (Off for the practice set.)
+
+Why it is quick: the index, the search vectors and both models are loaded once when it
+starts and stay loaded; a question costs one search (milliseconds) and one model call, and
+you see the answer while it is written. On a laptop without a graphics card the model still
+needs 10-40 s to read the passages before the first word; a graphics card (step 6) makes
+that a few seconds.
+
+To let colleagues use it from their PCs: `uv run companyai serve --host 0.0.0.0`, then they
+open `http://<this PC's address>:8000` (find the address with `ipconfig`). There is no login
+yet, so do this only on the office network.
 
 ## Try it on the practice set first
 
@@ -124,7 +160,9 @@ that can't be read is listed as `[FAIL]` and skipped until it changes.
 | Check Ollama and the index | `uv run companyai status` | `make status` |
 | Read documents into the index | `uv run companyai ingest` | `make ingest` |
 | Show passages for a question | `uv run companyai search "question"` | `make search q="question"` |
+| The chat screen | `uv run companyai serve` | `make serve` |
 | Answer a question, with sources | `uv run companyai ask "question"` | `make ask q="question"` |
+| Summarize a document (saved) | `uv run companyai summarize "file name"` or `--all` | |
 | Measure search on the test set | `uv run companyai eval` | `make eval` |
 | Measure search and answers | `uv run companyai eval --answers` | `make eval-answers` |
 | Check the test set | `uv run companyai questions` | `make questions` |
@@ -162,7 +200,9 @@ pipeline/
     embedding.py    meaning vectors from Ollama (bge-m3)
     index.py        the SQLite index and hybrid search
     ingest.py       brings the index up to date with the folder
-    answer.py       answers from the passages, with citations and checks
+    answer.py       answers from the passages, with citations and checks (also streamed)
+    summary.py      summaries and clean text of whole documents
+    web.py          the chat screen's server; static/ holds its page (HTML, CSS, JS)
     evalset.py      the test set: reading, checking, scoring
     cli.py          the companyai command
   tests/            unit tests; integration tests (real models) are marked "integration"
@@ -177,6 +217,8 @@ pipeline/
 | `No index yet` | Run `uv run companyai ingest` (or `ingest --sample`) first. |
 | `The chat model is not installed` | `ollama pull gemma4:e2b`, or set `COMPANYAI_CHAT_MODEL` to a model you have (`ollama list`). |
 | An answer takes over a minute | Normal for the first question (the model loads). After that, 10-40 s on a laptop without a graphics card. |
+| `serve` says the address is already in use | Another copy is running (close its window), or use another port: `uv run companyai serve --port 8001`. |
+| A workbook is `[FAIL]` | Open it in Excel and save it again as .xlsx; send the message to Claude if it still fails. Workbooks with a broken print area are repaired automatically. |
 | `[FAIL] something.pdf: ...` during ingest | The file couldn't be read. Open it to check it isn't damaged or password-protected, and send the message to Claude. |
 | Ingest stops while downloading models | Check the internet connection and run it again; it continues where it stopped. |
 | `uv sync` fails on Windows with a long-path error | Move the repository to a shorter path, e.g. `C:\AI-BOT`. |

@@ -21,14 +21,16 @@ the simplest approach that works**. They work on **Windows**. Give Windows comma
    folder on startup), then runs `setup/setup.py`. The owner's 16 GB laptop uses this route.
 2. **Document chatbot (being built):** `pipeline/`, the `companyai` Python package.
    Answers only from company documents with citations, plus summaries and extraction:
-   Docling, SQLite (hybrid keyword + embedding search), Ollama, later a re-ranker and a
-   Chainlit chat screen. It replaces the Open WebUI app at step 5. Plan: `ROADMAP.md`.
+   Docling, SQLite (hybrid keyword + embedding search), Ollama, and its own chat screen
+   (`companyai serve`: FastAPI + one plain HTML/JS page in `static/`). It reads what the QS
+   platform (qs.dbotrealty.tech; its own private repository) takes: .xlsx/.csv workbooks.
+   It replaces the Open WebUI app at step 5. Plan: `ROADMAP.md`.
    Guide: `pipeline/README.md`. Test set: `eval/` (`companyai questions`).
 
-**Current focus: the document chatbot. Step 2 (read and search) works on the owner's
-laptop with the practice set (54/54 in the top 5). Next: step 3 (answers with citations),
-built on the practice set; the owner is still collecting real documents and writing
-`eval/questions.csv`.** The Open WebUI chat app stays working as the fallback. Update this line and the
+**Current focus: the document chatbot. Steps 1-3 done (search 54/54 in the top 5 on the
+laptop; answers 83% correct, 11/11 not-in-docs refused in CI). The chat screen, summaries,
+clean text and uploads are built (steps 4-5, tested with stand-in models); next: the owner
+tries `companyai serve --sample` on the laptop, then real documents and `eval/questions.csv`.** The Open WebUI chat app stays working as the fallback. Update this line and the
 checkboxes in `ROADMAP.md` when a step is finished.
 
 ## Pipeline conventions
@@ -38,7 +40,10 @@ checkboxes in `ROADMAP.md` when a step is finished.
   (`data/companyai/index.db`, FTS5 keyword index + embeddings compared with numpy).
 - Layout: `pipeline/src/companyai/`: `config.py` settings, `parsing.py` (Docling -> Blocks),
   `chunking.py`, `embedding.py` (Ollama bge-m3), `index.py` (SQLite, hybrid search),
-  `ingest.py`, `evalset.py` (test set + scoring), `cli.py` typer app. Tests in `pipeline/tests/`.
+  `ingest.py`, `answer.py` (answers, streaming, checks), `summary.py`, `web.py` + `static/`
+  (chat screen), `evalset.py` (test set + scoring), `cli.py` typer app. Tests in `pipeline/tests/`.
+- The QS repository's workbooks are private company data: use them only to test locally,
+  never copy them into this public repository.
 - Settings: environment variables prefixed `COMPANYAI_` (never clash with the chat app's
   `.env` names), also read from the repository-root `.env`. Relative paths are relative
   to the repository root.
