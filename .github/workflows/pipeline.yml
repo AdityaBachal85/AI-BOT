@@ -92,6 +92,8 @@ jobs:
         working-directory: pipeline
         run: |
           uv run companyai serve --sample --no-open --port 8000 > serve.log 2>&1 &
+          # Stop the server at the end, also when a check fails: a running uv holds its cache.
+          trap 'kill $! 2>/dev/null; cat serve.log' EXIT
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:8000/api/info > /dev/null && break; sleep 2; done
           curl -sf http://127.0.0.1:8000/ | grep -q "Ask the company documents"
           curl -sN -X POST http://127.0.0.1:8000/api/ask -H "Content-Type: application/json" \
@@ -99,7 +101,6 @@ jobs:
           tail -1 ask.ndjson | grep -q '"refused": false'
           curl -sN -X POST http://127.0.0.1:8000/api/documents/1/summary | tee summary.ndjson | tail -1
           tail -1 summary.ndjson | grep -q '"type": "summary"'
-          cat serve.log
 
       # On a CPU-only runner each answer takes about a minute, so pushes answer every 4th
       # question (~15 min). Run the workflow by hand (Actions > pipeline > Run workflow)
